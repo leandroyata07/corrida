@@ -244,6 +244,64 @@
       }
     }
 
+    getCrowdSprite(variantIdx) {
+      if (!this._crowdSpriteCache) this._crowdSpriteCache = [];
+      const idx = variantIdx & 15;
+      if (this._crowdSpriteCache[idx]) return this._crowdSpriteCache[idx];
+      if (typeof document === 'undefined' || !document.createElement) return null;
+
+      const shirtCols = ['#EF4444', '#FACC15', '#38BDF8', '#E2E8F0', '#22C55E', '#F97316', '#EC4899', '#A855F7'];
+      const skinCols = ['#FDE2C4', '#FDBA74', '#C68642', '#9A5B25', '#6F4E37', '#4A2E1B'];
+      const hairCols = ['#111827', '#291709', '#5C3317', '#92400E', '#D97706', '#7C2D12'];
+
+      const c = document.createElement('canvas');
+      c.width = 28;
+      c.height = 36;
+      const g = c.getContext('2d');
+      const cx = 14, cy = 35;
+      const rBody = 9.0, rHead = 5.5;
+      const shirt = shirtCols[idx % shirtCols.length];
+      const skin = skinCols[(idx * 3 + 1) % skinCols.length];
+      const hair = hairCols[(idx * 5 + 2) % hairCols.length];
+      const isWoman = (idx % 2 === 1);
+
+      g.fillStyle = shirt;
+      g.beginPath();
+      g.arc(cx, cy - rBody * 0.5, rBody, Math.PI, 0);
+      g.lineTo(cx + rBody, cy);
+      g.lineTo(cx - rBody, cy);
+      g.closePath();
+      g.fill();
+
+      if (isWoman) {
+        g.fillStyle = hair;
+        g.beginPath();
+        g.arc(cx, cy - rBody * 1.50, rHead * 1.24, Math.PI * 0.85, Math.PI * 0.15);
+        g.lineTo(cx + rHead * 1.15, cy - rBody * 0.55);
+        g.lineTo(cx - rHead * 1.15, cy - rBody * 0.55);
+        g.closePath();
+        g.fill();
+      }
+
+      g.fillStyle = skin;
+      g.beginPath();
+      g.arc(cx, cy - rBody * 1.55, rHead, 0, Math.PI * 2);
+      g.fill();
+
+      g.fillStyle = hair;
+      g.beginPath();
+      g.arc(cx, cy - rBody * 1.68, rHead * 0.98, Math.PI, 0);
+      g.fill();
+      if (isWoman && (idx % 3 === 0)) {
+        g.beginPath();
+        g.arc(cx, cy - rBody * 2.15, rHead * 0.45, 0, Math.PI * 2);
+        g.fill();
+      }
+
+      this._crowdSpriteCache[idx] = c;
+      return c;
+    }
+
     renderTesteGrandstand(ctx, segment, isDark = false, nightIntensity = 0, gsOverride = null, isStart = false, isEnd = false, fasciaCol = '#DC2626') {
       const p1 = segment.p1.screen;
       const p2 = segment.p2.screen;
@@ -283,61 +341,23 @@
       const fasciaH1 = p1.w * 0.048, fasciaH2 = p2.w * 0.048;
       this.drawPoly(ctx, baseIn1, segBottomY - hRoof1 + fasciaH1, baseIn1, segBottomY - hRoof1, baseIn2, topY - hRoof2, baseIn2, topY - hRoof2 + fasciaH2, fasciaCol);
 
-      // Torcida diversa (homens e mulheres, variações de pele branca, parda e negra)
-      if (p1.w > 5.5 && !isStart && !isEnd) {
-        const shirtCols = ['#EF4444', '#FACC15', '#38BDF8', '#E2E8F0', '#22C55E', '#F97316', '#EC4899', '#A855F7'];
-        const skinCols = ['#FDE2C4', '#FDBA74', '#C68642', '#9A5B25', '#6F4E37', '#4A2E1B'];
-        const hairCols = ['#111827', '#291709', '#5C3317', '#92400E', '#D97706', '#7C2D12'];
+      // Torcida diversa pré-renderizada em cache (homens e mulheres, variações de pele e camisa)
+      if (p1.w > 7.5 && !isStart && !isEnd) {
         const tiers = [
           { off: 1.38, h: 0.21 },
           { off: 1.69, h: 0.34 },
           { off: 2.01, h: 0.48 }
         ];
-        const rBody = Math.max(0.65, p1.w * 0.018);
-        const rHead = Math.max(0.45, p1.w * 0.011);
+        const drawW = Math.max(2.0, p1.w * 0.056);
+        const drawH = Math.max(2.6, p1.w * 0.072);
         for (let t = 0; t < tiers.length; t++) {
           for (let sub = 0; sub < 2; sub++) {
             const seed = (segment.index * 17 + t * 7 + sub * 11);
             const cx = p1.x + p1.w * gs * (tiers[t].off + sub * 0.13);
             const cy = segBottomY - p1.w * (tiers[t].h + sub * 0.025);
-            const shirt = shirtCols[seed % shirtCols.length];
-            const skin = skinCols[(seed * 3 + t) % skinCols.length];
-            const hair = hairCols[(seed * 5 + sub) % hairCols.length];
-            const isWoman = ((seed + t) % 2 === 1);
-            // Ombros/tronco arredondados
-            ctx.fillStyle = shirt;
-            ctx.beginPath();
-            ctx.arc(cx, cy - rBody * 0.5, rBody, Math.PI, 0);
-            ctx.lineTo(cx + rBody, cy);
-            ctx.lineTo(cx - rBody, cy);
-            ctx.closePath();
-            ctx.fill();
-            // Cabelo longo atrás/dos lados para mulheres (desenhado antes do rosto)
-            if (isWoman && p1.w > 13) {
-              ctx.fillStyle = hair;
-              ctx.beginPath();
-              ctx.arc(cx, cy - rBody * 1.50, rHead * 1.24, Math.PI * 0.85, Math.PI * 0.15);
-              ctx.lineTo(cx + rHead * 1.15, cy - rBody * 0.55);
-              ctx.lineTo(cx - rHead * 1.15, cy - rBody * 0.55);
-              ctx.closePath();
-              ctx.fill();
-            }
-            // Cabeça circular com tom de pele variado
-            ctx.fillStyle = skin;
-            ctx.beginPath();
-            ctx.arc(cx, cy - rBody * 1.55, rHead, 0, Math.PI * 2);
-            ctx.fill();
-            if (p1.w > 16) {
-              ctx.fillStyle = hair;
-              ctx.beginPath();
-              ctx.arc(cx, cy - rBody * 1.68, rHead * 0.98, Math.PI, 0);
-              ctx.fill();
-              if (isWoman && (seed % 3 === 0)) {
-                // Coque/rabo de cavalo no topo
-                ctx.beginPath();
-                ctx.arc(cx, cy - rBody * 2.15, rHead * 0.45, 0, Math.PI * 2);
-                ctx.fill();
-              }
+            const spr = this.getCrowdSprite(seed);
+            if (spr) {
+              ctx.drawImage(spr, cx - drawW * 0.5, cy - drawH, drawW, drawH);
             }
           }
         }
@@ -370,10 +390,7 @@
         if (isDark && p1.w > 12) {
           const glowAlpha = Math.max(0.24, Math.min(0.52, 0.30 + nightIntensity * 0.22));
           const beamEndY = lampY + lampH + (segBottomY - lampY) * 0.48;
-          const coneGrad = ctx.createLinearGradient(lampX, lampY + lampH, lampX + toTrack * p1.w * 0.24, beamEndY);
-          coneGrad.addColorStop(0, `rgba(255, 249, 196, ${glowAlpha.toFixed(2)})`);
-          coneGrad.addColorStop(1, 'rgba(255, 238, 88, 0)');
-          ctx.fillStyle = coneGrad;
+          ctx.fillStyle = `rgba(255, 249, 196, ${(glowAlpha * 0.48).toFixed(2)})`;
           ctx.beginPath();
           ctx.moveTo(lampX, lampY + lampH * 0.3);
           ctx.lineTo(lampX + toTrack * lampW * 0.45, lampY + lampH);
@@ -494,10 +511,7 @@
         if (isDark && p1.w > 12) {
           const glowAlpha = Math.max(0.24, Math.min(0.52, 0.30 + nightIntensity * 0.22));
           const beamEndY = lampY + lampH + (segBottomY - lampY) * 0.62;
-          const coneGrad = ctx.createLinearGradient(lampX, lampY + lampH, lampX + toTrack * p1.w * 0.22, beamEndY);
-          coneGrad.addColorStop(0, `rgba(255, 249, 196, ${glowAlpha.toFixed(2)})`);
-          coneGrad.addColorStop(1, 'rgba(255, 238, 88, 0)');
-          ctx.fillStyle = coneGrad;
+          ctx.fillStyle = `rgba(255, 249, 196, ${(glowAlpha * 0.48).toFixed(2)})`;
           ctx.beginPath();
           ctx.moveTo(lampX, lampY + lampH * 0.3);
           ctx.lineTo(lampX + toTrack * lampW * 0.45, lampY + lampH);
@@ -593,23 +607,27 @@
       const ry = Math.max(0.35, bw * 0.22);
       const rTop = Math.max(0.45, bw * 0.38);
 
-      // Sombra na base do cilindro
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.30)';
-      ctx.beginPath();
-      ctx.ellipse(tx1, segBottomY, rx * 1.15, ry * 0.9, 0, 0, Math.PI * 2);
-      ctx.fill();
+      // Sombra e silhueta cilíndrica externa (LOD simples quando distante)
+      if (p1.w < 11) {
+        ctx.fillStyle = '#090D16';
+        ctx.fillRect(bx, by, bw, bh);
+      } else {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.30)';
+        ctx.beginPath();
+        ctx.ellipse(tx1, segBottomY, rx * 1.15, ry * 0.9, 0, 0, Math.PI * 2);
+        ctx.fill();
 
-      // Silhueta cilíndrica preta externa (base elíptica + topo arredondado)
-      ctx.fillStyle = '#090D16';
-      ctx.beginPath();
-      ctx.ellipse(tx1, segBottomY - ry * 0.4, rx, ry, 0, 0, Math.PI);
-      ctx.lineTo(bx, by + rTop);
-      ctx.quadraticCurveTo(bx, by, bx + rTop, by);
-      ctx.lineTo(bx + bw - rTop, by);
-      ctx.quadraticCurveTo(bx + bw, by, bx + bw, by + rTop);
-      ctx.lineTo(bx + bw, segBottomY - ry * 0.4);
-      ctx.closePath();
-      ctx.fill();
+        ctx.fillStyle = '#090D16';
+        ctx.beginPath();
+        ctx.ellipse(tx1, segBottomY - ry * 0.4, rx, ry, 0, 0, Math.PI);
+        ctx.lineTo(bx, by + rTop);
+        ctx.quadraticCurveTo(bx, by, bx + rTop, by);
+        ctx.lineTo(bx + bw - rTop, by);
+        ctx.quadraticCurveTo(bx + bw, by, bx + bw, by + rTop);
+        ctx.lineTo(bx + bw, segBottomY - ry * 0.4);
+        ctx.closePath();
+        ctx.fill();
+      }
 
       // 6 faixas internas proporcionais com sombreamento cilíndrico 3D
       const ix = bx + pad;
@@ -906,14 +924,13 @@
           this.drawPoly(ctx, p1.x - neonW1, roofY1, p1.x + neonW1, roofY1, p2.x + neonW2, roofY2, p2.x - neonW2, roofY2, neonCol);
         }
       } else if (segment.bridge) {
-        // Laterais da Ponte / Viaduto: Abismo escuro nas laterais (sem colunas invasivas no chão)
-        const abyssCol = '#0A0E17';
-        this.drawPoly(ctx, 0, segBottomY, p1.x - p1.w - r1, segBottomY, p2.x - p2.w - r2, topY, 0, topY, abyssCol);
-        this.drawPoly(ctx, p1.x + p1.w + r1, segBottomY, INTERNAL_WIDTH, segBottomY, INTERNAL_WIDTH, topY, p2.x + p2.w + r2, topY, abyssCol);
+        // Laterais da Ponte / Viaduto: Abismo escuro nas laterais (1 único fillRect sob a pista)
+        ctx.fillStyle = '#0A0E17';
+        ctx.fillRect(0, topY, INTERNAL_WIDTH, segBottomY - topY);
       } else {
-        // Grama lateral padrão com sobreposição contínua
-        this.drawPoly(ctx, 0, segBottomY, p1.x - p1.w - r1, segBottomY, p2.x - p2.w - r2, topY, 0, topY, c.grass);
-        this.drawPoly(ctx, p1.x + p1.w + r1, segBottomY, INTERNAL_WIDTH, segBottomY, INTERNAL_WIDTH, topY, p2.x + p2.w + r2, topY, c.grass);
+        // Grama lateral padrão com sobreposição contínua (1 único fillRect sob a pista)
+        ctx.fillStyle = c.grass;
+        ctx.fillRect(0, topY, INTERNAL_WIDTH, segBottomY - topY);
       }
 
       this.drawPoly(ctx, p1.x - p1.w - r1, segBottomY, p1.x - p1.w, segBottomY, p2.x - p2.w, topY, p2.x - p2.w - r2, topY, c.rumble);
@@ -1430,8 +1447,9 @@
 
         if (isNight) {
           ctx.save();
-          ctx.shadowColor = '#FFEA00';
-          ctx.shadowBlur = Math.max(1.5, size * 0.35);
+          ctx.strokeStyle = 'rgba(255, 234, 0, 0.35)';
+          ctx.lineWidth = Math.max(1.2, size * 0.14);
+          ctx.strokeRect(ix - 0.4, iy - 0.4, iw + 0.8, ih + 0.8);
           ctx.fillStyle = '#FFD54F';
           ctx.fillRect(ix, iy, iw, ih);
 
