@@ -120,7 +120,16 @@
           this.renderOverheadBridge(ctx, segment, def);
         }
 
-        if (drawnSegs.has(segment.index) && segment.p1.screen.w > 1.8) {
+        const inDrawn = drawnSegs.has(segment.index);
+        const gsVisible = inDrawn || (segment.p1.screen.y - segment.p1.screen.w * 0.78 <= segment.clipY + 2);
+        if (gsVisible && segment.p1.screen.w > 1.8) {
+          const needGsClip = !inDrawn && (segment.p1.screen.y > segment.clipY);
+          if (needGsClip) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(0, 0, INTERNAL_WIDTH, segment.clipY);
+            ctx.clip();
+          }
           const prevSeg = this.track.segments[(segment.index - 1 + totalSegs) % totalSegs];
           const prevNotDrawn = !!(drawnSegs && !drawnSegs.has(prevSeg.index) && segment.p1.screen.y < INTERNAL_HEIGHT + 24 && segment.p1.screen.y > segment.p2.screen.y + 0.5);
           const fasciaCol = (def && def.id === 'noite') ? '#0284C7' : ((def && def.id === 'brasil') ? '#009739' : ((def && def.id === 'sertao') ? '#EA580C' : '#DC2626'));
@@ -164,6 +173,7 @@
               this.renderTesteGrandstand(ctx, makeNearSeg(segment), isDark, nightIntensity, 1, false, false, fasciaCol);
             }
           }
+          if (needGsClip) ctx.restore();
         }
 
         if (segment.scenery && segment.p1.screen.y <= segment.clipY + 2) {
@@ -247,7 +257,7 @@
     renderTesteGrandstand(ctx, segment, isDark = false, nightIntensity = 0, gsOverride = null, isStart = false, isEnd = false, fasciaCol = '#DC2626') {
       const p1 = segment.p1.screen;
       const p2 = segment.p2.screen;
-      if (p1.w <= 1.8 || p2.y >= p1.y) return;
+      if (p1.w <= 1.8 || p2.y > p1.y + 2) return;
 
       const ps = segment.pitSide || 1;
       const gs = (gsOverride !== null) ? gsOverride : -ps;
@@ -404,7 +414,7 @@
     renderTestePitGarages(ctx, segment, isDark = false, nightIntensity = 0) {
       const p1 = segment.p1.screen;
       const p2 = segment.p2.screen;
-      if (p1.w <= 1.8 || p2.y >= p1.y) return;
+      if (p1.w <= 1.8 || p2.y > p1.y + 2) return;
 
       const ps = segment.pitSide || 1;
       const segBottomY = p1.y;
@@ -816,9 +826,9 @@
 
       // Sobreposição vertical de subpixel entre trapézios adjacentes com projeção proporcional de x/w
       // para eliminar tanto frestas horizontais quanto degraus nas zebras e faixas laterais
-      const segOverlap = 1.0;
+      const segOverlap = 1.4;
       const topY = Math.max(0, p2.y - segOverlap);
-      const segBottomY = isFirst ? INTERNAL_HEIGHT : Math.min(INTERNAL_HEIGHT, bottomY + 0.6);
+      const segBottomY = isFirst ? INTERNAL_HEIGHT : Math.min(INTERNAL_HEIGHT, bottomY + 1.1);
       const segSpanY = p1.y - p2.y;
       let pitT1 = segment.pitExitT1 || 0;
       let pitT2 = segment.pitExitT2 || 0;
@@ -906,14 +916,14 @@
           this.drawPoly(ctx, p1.x - neonW1, roofY1, p1.x + neonW1, roofY1, p2.x + neonW2, roofY2, p2.x - neonW2, roofY2, neonCol);
         }
       } else if (segment.bridge) {
-        // Laterais da Ponte / Viaduto: Abismo escuro nas laterais (sem colunas invasivas no chão)
+        // Laterais da Ponte / Viaduto: Abismo escuro nas laterais (para em bottomY, sem invadir o segmento abaixo)
         const abyssCol = '#0A0E17';
-        this.drawPoly(ctx, 0, segBottomY, p1.x - p1.w - r1, segBottomY, p2.x - p2.w - r2, topY, 0, topY, abyssCol);
-        this.drawPoly(ctx, p1.x + p1.w + r1, segBottomY, INTERNAL_WIDTH, segBottomY, INTERNAL_WIDTH, topY, p2.x + p2.w + r2, topY, abyssCol);
+        this.drawPoly(ctx, 0, bottomY, p1.x - p1.w - r1, bottomY, p2.x - p2.w - r2, topY, 0, topY, abyssCol);
+        this.drawPoly(ctx, p1.x + p1.w + r1, bottomY, INTERNAL_WIDTH, bottomY, INTERNAL_WIDTH, topY, p2.x + p2.w + r2, topY, abyssCol);
       } else {
-        // Grama lateral padrão com sobreposição contínua
-        this.drawPoly(ctx, 0, segBottomY, p1.x - p1.w - r1, segBottomY, p2.x - p2.w - r2, topY, 0, topY, c.grass);
-        this.drawPoly(ctx, p1.x + p1.w + r1, segBottomY, INTERNAL_WIDTH, segBottomY, INTERNAL_WIDTH, topY, p2.x + p2.w + r2, topY, c.grass);
+        // Grama lateral padrão (para em bottomY, sem invadir a pista/pit do segmento abaixo)
+        this.drawPoly(ctx, 0, bottomY, p1.x - p1.w - r1, bottomY, p2.x - p2.w - r2, topY, 0, topY, c.grass);
+        this.drawPoly(ctx, p1.x + p1.w + r1, bottomY, INTERNAL_WIDTH, bottomY, INTERNAL_WIDTH, topY, p2.x + p2.w + r2, topY, c.grass);
       }
 
       this.drawPoly(ctx, p1.x - p1.w - r1, segBottomY, p1.x - p1.w, segBottomY, p2.x - p2.w, topY, p2.x - p2.w - r2, topY, c.rumble);
@@ -976,11 +986,8 @@
         this.drawPoly(ctx, gx1, segBottomY - gh1 * 0.5, gx1 + gw1, segBottomY - gh1 * 0.5, gx2 + gw2, topY - gh2 * 0.5, gx2, topY - gh2 * 0.5, railColor);
       }
 
-      // Asfalto com sobreposição perfeita e trilhas sutis de rolagem 2.5D HD (zero frestas/linhas)
+      // Asfalto com sobreposição perfeita 2.5D HD (zero frestas/linhas)
       this.drawPoly(ctx, p1.x - p1.w, segBottomY, p1.x + p1.w, segBottomY, p2.x + p2.w, topY, p2.x - p2.w, topY, c.road);
-      const grooveCol = 'rgba(0, 0, 0, 0.08)';
-      this.drawPoly(ctx, p1.x - p1.w * 0.55, segBottomY, p1.x - p1.w * 0.18, segBottomY, p2.x - p2.w * 0.18, topY, p2.x - p2.w * 0.55, topY, grooveCol);
-      this.drawPoly(ctx, p1.x + p1.w * 0.18, segBottomY, p1.x + p1.w * 0.55, segBottomY, p2.x + p2.w * 0.55, topY, p2.x + p2.w * 0.18, topY, grooveCol);
 
       // Mancha de iluminação oval no asfalto e zebra gerada pelo poste arqueado (efeito dinâmico idêntico à imagem de referência!)
       if (segment.lampOffset !== null && segment.lampOffset !== undefined && p1.w > 10) {

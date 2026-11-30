@@ -13,8 +13,8 @@
       const timeIds = ['DIA', 'TARDE', 'NOITE'];
       const cg = 5;
       const cw3 = (boxW - cg * 2) / 3;
-      const th = touchSafe ? 13 : 14;
-      const yTime = touchSafe ? 42 : 44;
+      const th = touchSafe ? 12 : 13;
+      const yTime = touchSafe ? 37 : 39;
       const timeBtns = timeIds.map((id, i) => ({
         x: boxX + i * (cw3 + cg),
         y: yTime,
@@ -24,7 +24,7 @@
       }));
 
       // Linha 2: CLIMA (3 colunas idênticas: LIMPO, CHUVA, NEVE)
-      const yWeather = touchSafe ? 65 : 68;
+      const yWeather = touchSafe ? 57 : 60;
       const weatherIds = ['LIMPO', 'CHUVA', 'NEVE'];
       const weatherBtns = weatherIds.map((id, i) => ({
         x: boxX + i * (cw3 + cg),
@@ -35,12 +35,12 @@
       }));
 
       // Linha 2B: MODO DINÂMICO (Horário + Clima) largura total alinhada
-      const yDyn = touchSafe ? 82 : 85;
-      const dynBtn = { x: boxX, y: yDyn, w: boxW, h: touchSafe ? 12 : 13 };
+      const yDyn = touchSafe ? 73 : 77;
+      const dynBtn = { x: boxX, y: yDyn, w: boxW, h: touchSafe ? 11 : 12 };
 
       // Linha 3: DECK TOCA-FITAS K7 RETRÔ (Trilha Sonora)
-      const yK7 = touchSafe ? 103 : 107;
-      const k7H = touchSafe ? 40 : 42;
+      const yK7 = touchSafe ? 93 : 98;
+      const k7H = touchSafe ? 38 : 40;
       const k7Box = { x: boxX, y: yK7, w: boxW, h: k7H };
       const k7BtnW = touchSafe ? 38 : 42;
       const k7PrevBtn = { x: boxX + 5, y: yK7 + 6, w: k7BtnW, h: k7H - 12 };
@@ -52,7 +52,7 @@
       const qualyW = showQualy ? (touchSafe ? 96 : 110) : 0;
       const startW = showQualy ? (boxW - btnW - qualyW - 12) : (boxW - btnW - 10);
       const btnH = touchSafe ? 15 : 16;
-      const btnY = touchSafe ? 150 : 156;
+      const btnY = touchSafe ? 147 : 155;
       const gapB = showQualy ? 6 : 10;
       const btnBack = { x: boxX, y: btnY, w: btnW, h: btnH };
       const qualyBtn = showQualy ? { x: boxX + btnW + gapB, y: btnY, w: qualyW, h: btnH } : null;
@@ -62,15 +62,15 @@
         touchSafe, boxX, boxW, timeBtns, weatherBtns, dynBtn, mirrorBtn: null,
         k7Box, k7PrevBtn, k7NextBtn, btnBack, qualyBtn, startBtn,
         conds: [], songs: [],
-        titleY: touchSafe ? 21 : 23,
-        subY: touchSafe ? 30 : 32,
-        label1Y: touchSafe ? 39 : 41,
-        label2Y: touchSafe ? 61 : 64,
-        label3Y: touchSafe ? 99 : 103,
-        gridY: touchSafe ? 139 : 144,
-        gridH: touchSafe ? 9 : 10,
+        titleY: touchSafe ? 19 : 21,
+        subY: touchSafe ? 28 : 30,
+        label1Y: touchSafe ? 34 : 36,
+        label2Y: touchSafe ? 54 : 57,
+        label3Y: touchSafe ? 90 : 95,
+        gridY: touchSafe ? 134 : 141,
+        gridH: touchSafe ? 10 : 11,
         gridW: boxW,
-        hintY: touchSafe ? 172 : 181
+        hintY: touchSafe ? 171 : 180
       };
     }
 
@@ -513,7 +513,7 @@
       ctx.textAlign = 'right';
       ctx.font = 'bold 5.5px monospace';
       ctx.fillStyle = 'rgba(203, 213, 225, 0.72)';
-      ctx.fillText('V2.0', INTERNAL_WIDTH - 6, INTERNAL_HEIGHT - 5);
+      ctx.fillText('V1.0.0', INTERNAL_WIDTH - 6, INTERNAL_HEIGHT - 5);
 
       ctx.restore();
     }

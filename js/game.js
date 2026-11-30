@@ -4684,13 +4684,14 @@
 
         // Largura física de contato lateral calibrada (permite disputa porta-a-porta bem próxima e natural)
         const COLLISION_WIDTH = 0.325;
+        const tunneledRear = (prevDz < 0 && dz >= -66 && dz < 95 && absDx < 0.28 && p.speed > bot.speed);
 
-        // Ignora carros fora do alcance visual e físico (cobrindo comprimento total + esquinas)
-        if (dz <= -105 || dz >= 95 || absDx >= COLLISION_WIDTH) continue;
+        // Ignora carros fora do alcance visual e físico (cobrindo comprimento total + esquinas + anti-tunelamento)
+        if (!tunneledRear && (dz <= -105 || dz >= 95 || absDx >= COLLISION_WIDTH)) continue;
 
         let didCollide = false;
 
-        if (dz <= -66 && absDx < 0.27) {
+        if ((dz <= -52 || tunneledRear) && absDx < 0.28 && p.speed >= bot.speed - 5) {
           // ========================================================
           // 1. COLISÃO TRASEIRA (ESTILO TOP GEAR):
           // Jogador bateu na traseira do rival à frente!
@@ -4736,7 +4737,7 @@
           const isGlancingCorner = (Math.abs(dz) >= 46);
           const overlap = Math.max(0.012, COLLISION_WIDTH - absDx);
           const dirX = (dx >= 0) ? 1 : -1;
-          const sepFactor = isGlancingCorner ? 0.24 : 0.34;
+          const sepFactor = isGlancingCorner ? 0.30 : 0.45;
 
           // Separação física imediata (garante que nunca passem um por dentro do outro)
           p.x += dirX * overlap * sepFactor;
