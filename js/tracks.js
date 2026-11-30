@@ -602,7 +602,7 @@ class TrackBuilder {
       });
     }
 
-    const finalMap = resampledMapPoints || normMap;
+    const finalMap = normMap;
     if (mirrored) {
       for (let i = 0; i < segments.length; i++) {
         const seg = segments[i];
