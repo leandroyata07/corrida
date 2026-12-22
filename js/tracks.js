@@ -295,6 +295,16 @@ class TrackBuilder {
           sceneries.push({ type: 'sign_downhill', offset: -1.72 });
           sceneries.push({ type: 'sign_downhill', offset: 1.72 });
         }
+        const nextSec = sections[(s + 1) % sections.length];
+        if (!isTunnel && nextSec && Math.abs(nextSec.curve || 0) >= 1.8) {
+          if (i >= segCount - 16 && i < segCount - 2 && i % 5 === 0) {
+            if (nextSec.curve < 0) {
+              sceneries.push({ type: 'sign_left', offset: 1.76 });
+            } else {
+              sceneries.push({ type: 'sign_right', offset: -1.76 });
+            }
+          }
+        }
         const isSharp = Math.abs(sec.curve) >= 1.5;
         if (isSharp) {
           // Curva acentuada: Placas refletivas com setas no lado externo da curva
@@ -316,10 +326,10 @@ class TrackBuilder {
           if (isTunnel) {
             // Dentro do túnel não há postes, árvores nem outdoors; iluminação vem do teto
           } else if (sec.bridge) {
-            // Pontes e viadutos contam com postes duplos iluminados
+            // Pontes e viadutos contam com postes duplos iluminados apoiados na borda da ponte
             if (idx % 10 === 0) {
-              sceneries.push({ type: 'streetlamp', offset: -1.68 });
-              sceneries.push({ type: 'streetlamp', offset: 1.68 });
+              sceneries.push({ type: 'streetlamp', offset: -1.24 });
+              sceneries.push({ type: 'streetlamp', offset: 1.24 });
             }
           } else if (sec.scenery === 'building') {
             if (idx % 12 === 0) {

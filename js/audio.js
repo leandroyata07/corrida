@@ -955,7 +955,7 @@ class AudioManager {
     this.stopRaceEffects();
   }
 
-  updateEngineRpm(rpm, isAccelerating, isNitro, carId = 'default') {
+  updateEngineRpm(rpm, isAccelerating, isNitro, carId = 'default', inTunnel = false) {
     if (!this.ctx || !this._enabled) return;
     if (!this.engineOsc) this.startRaceEffects();
     if (!this.engineOsc || !this.engineGain) return;
@@ -1005,11 +1005,13 @@ class AudioManager {
     this.engineOsc.frequency.setTargetAtTime(targetFreq, t, 0.04);
 
     if (this.engineFilter) {
-      const targetFilter = filterBase + (rpm / 7600) * filterScale + (isAccelerating ? 150 : 0);
+      const baseFilt = filterBase + (rpm / 7600) * filterScale + (isAccelerating ? 150 : 0);
+      const targetFilter = inTunnel ? Math.max(260, baseFilt * 0.62) : baseFilt;
       this.engineFilter.frequency.setTargetAtTime(targetFilter, t, 0.05);
+      this.engineFilter.Q.setTargetAtTime(inTunnel ? 4.2 : 1.0, t, 0.06);
     }
 
-    const targetGain = this._enabled ? (0.07 + (rpm / 7600) * 0.11) : 0;
+    const targetGain = this._enabled ? ((0.07 + (rpm / 7600) * 0.11) * (inTunnel ? 1.18 : 1.0)) : 0;
     this.engineGain.gain.setTargetAtTime(targetGain, t, 0.04);
   }
 

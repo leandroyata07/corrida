@@ -42,7 +42,7 @@ TRACK_DEFINITIONS.push({
     { length: 48,  curve: 0,    hillStep: 0,     tunnel: 'tg2' },
     { length: 42,  curve: 0,    hillStep: 600,   scenery: 'tree' },
     { length: 80,  curve: 2.2,  hill: 400,       scenery: 'sign_right', guardrail: 'both' },
-    { length: 110, curve: 0,    hillStep: -2200, scenery: 'streetlamp' },
+    { length: 110, curve: 0,    hillStep: -2200, bridge: true, scenery: 'streetlamp' },
     { length: 75,  curve: -2.0, hillStep: 1400,  scenery: 'sign_left',  guardrail: 'both' },
     { length: 110, curve: 0,    hillStep: -2400, tunnel: 'tg2' },
     { length: 85,  curve: -1.8, hill: 0,         guardrail: 'both' }

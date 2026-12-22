@@ -125,6 +125,10 @@
           this.renderOverheadBridge(ctx, segment, def);
         }
 
+        if (segment.bridge && drawnSegs.has(segment.index)) {
+          this.renderBridgeSide(ctx, segment);
+        }
+
         const inDrawn = drawnSegs.has(segment.index);
         const gsVisible = inDrawn || (segment.p1.screen.y - segment.p1.screen.w * 0.78 <= segment.clipY + 2);
         if (gsVisible && segment.p1.screen.w > 1.8) {
@@ -717,6 +721,53 @@
       ctx.restore();
     }
 
+    renderBridgeSide(ctx, segment) {
+      const p1 = segment.p1.screen;
+      const p2 = segment.p2.screen;
+      if (p1.w <= 2.5 || p2.y >= p1.y) return;
+      const r1 = p1.w * 0.15;
+      const r2 = p2.w * 0.15;
+      const isLight = Math.floor(segment.index / 3) % 2 === 0;
+      const wallCol = isLight ? '#94A3B8' : '#64748B';
+      const capCol = isLight ? '#CBD5E1' : '#94A3B8';
+      const railCol = '#E2E8F0';
+      const postCol = '#475569';
+
+      const lx1 = p1.x - p1.w - r1;
+      const lx2 = p2.x - p2.w - r2;
+      const rx1 = p1.x + p1.w + r1;
+      const rx2 = p2.x + p2.w + r2;
+
+      // Mureta de proteção (New Jersey) dos dois lados
+      const parH1 = Math.max(1.5, p1.w * 0.11);
+      const parH2 = Math.max(0.8, p2.w * 0.11);
+      const parW1 = Math.max(1.2, p1.w * 0.055);
+      const parW2 = Math.max(0.6, p2.w * 0.055);
+
+      this.drawPoly(ctx, lx1 - parW1, p1.y + 0.5, lx1, p1.y + 0.5, lx2, p2.y - parH2, lx2 - parW2, p2.y - parH2, wallCol);
+      this.drawPoly(ctx, lx1 - parW1, p1.y - parH1, lx1, p1.y - parH1, lx2, p2.y - parH2, lx2 - parW2, p2.y - parH2, capCol);
+      this.drawPoly(ctx, rx1, p1.y + 0.5, rx1 + parW1, p1.y + 0.5, rx2 + parW2, p2.y - parH2, rx2, p2.y - parH2, wallCol);
+      this.drawPoly(ctx, rx1, p1.y - parH1, rx1 + parW1, p1.y - parH1, rx2 + parW2, p2.y - parH2, rx2, p2.y - parH2, capCol);
+
+      // Guardrail metálico duplo acima da mureta
+      const railH1 = p1.w * 0.21;
+      const railH2 = p2.w * 0.21;
+      const bar1 = Math.max(1.0, p1.w * 0.025);
+      const bar2 = Math.max(0.5, p2.w * 0.025);
+
+      if (segment.index % 4 === 0 && p1.w > 6) {
+        const pw = Math.max(1.2, p1.w * 0.028);
+        ctx.fillStyle = postCol;
+        ctx.fillRect(lx1 - parW1 * 0.7, p1.y - railH1, pw, railH1 - parH1 * 0.5);
+        ctx.fillRect(rx1 + parW1 * 0.3, p1.y - railH1, pw, railH1 - parH1 * 0.5);
+      }
+
+      this.drawPoly(ctx, lx1 - parW1, p1.y - railH1, lx1, p1.y - railH1, lx2, p2.y - railH2, lx2 - parW2, p2.y - railH2, railCol);
+      this.drawPoly(ctx, lx1 - parW1, p1.y - railH1 + bar1 * 2.2, lx1, p1.y - railH1 + bar1 * 2.2, lx2, p2.y - railH2 + bar2 * 2.2, lx2 - parW2, p2.y - railH2 + bar2 * 2.2, railCol);
+      this.drawPoly(ctx, rx1, p1.y - railH1, rx1 + parW1, p1.y - railH1, rx2 + parW2, p2.y - railH2, rx2, p2.y - railH2, railCol);
+      this.drawPoly(ctx, rx1, p1.y - railH1 + bar1 * 2.2, rx1 + parW1, p1.y - railH1 + bar1 * 2.2, rx2 + parW2, p2.y - railH2 + bar2 * 2.2, rx2, p2.y - railH2 + bar2 * 2.2, railCol);
+    }
+
     renderTunnelBox(ctx, segment, isNearFront) {
       const p1 = segment.p1.screen;
       const p2 = segment.p2.screen;
@@ -952,10 +1003,43 @@
         this.drawPoly(ctx, 0, bottomY, leftWall1, bottomY, leftWall2, topY, 0, topY, '#050608');
         this.drawPoly(ctx, rightWall1, bottomY, INTERNAL_WIDTH, bottomY, INTERNAL_WIDTH, topY, rightWall2, topY, '#050608');
       } else if (segment.bridge) {
-        // Laterais da Ponte / Viaduto: Abismo escuro nas laterais (para em bottomY, sem invadir o segmento abaixo)
-        const abyssCol = '#0A0E17';
-        this.drawPoly(ctx, 0, bottomY, p1.x - p1.w - r1, bottomY, p2.x - p2.w - r2, topY, 0, topY, abyssCol);
-        this.drawPoly(ctx, p1.x + p1.w + r1, bottomY, INTERNAL_WIDTH, bottomY, INTERNAL_WIDTH, topY, p2.x + p2.w + r2, topY, abyssCol);
+        // Laterais da Ponte / Viaduto: água em cor única + ondulações suaves + sombra de profundidade
+        const isLightSeg = Math.floor(segment.index / 3) % 2 === 0;
+        const nightV = this.envCur ? (this.envCur.s.night || 0) : 0;
+        const duskV = this.envCur ? (this.envCur.s.dusk || 0) : 0;
+        const waterBaseCol = (nightV > 0.28) ? '#082F49' : ((duskV > 0.22) ? '#163A70' : '#0369A1');
+        this.drawPoly(ctx, 0, bottomY, p1.x - p1.w - r1, bottomY, p2.x - p2.w - r2, topY, 0, topY, waterBaseCol);
+        this.drawPoly(ctx, p1.x + p1.w + r1, bottomY, INTERNAL_WIDTH, bottomY, INTERNAL_WIDTH, topY, p2.x + p2.w + r2, topY, waterBaseCol);
+        const bw1 = p1.w * 0.12;
+        const bw2 = p2.w * 0.12;
+        const sw1 = p1.w * 0.58;
+        const sw2 = p2.w * 0.58;
+        const gw1 = p1.w * 0.24;
+        const gw2 = p2.w * 0.24;
+        // Sombra profunda projetada pela ponte na água abaixo
+        this.drawPoly(ctx, p1.x - p1.w - r1 - sw1, segBottomY, p1.x - p1.w - r1, segBottomY, p2.x - p2.w - r2, topY, p2.x - p2.w - r2 - sw2, topY, '#051A2E');
+        this.drawPoly(ctx, p1.x + p1.w + r1, segBottomY, p1.x + p1.w + r1 + sw1, segBottomY, p2.x + p2.w + r2 + sw2, topY, p2.x + p2.w + r2, topY, '#051A2E');
+        // Ondulações suaves na água fora da sombra (efeito igual ao mar do cenário de fundo)
+        if (segment.index % 5 === 0 && p1.w > 10) {
+          const tWave = performance.now() / 1000;
+          const waveY = (segBottomY + topY) * 0.5;
+          const waveH = Math.max(0.9, Math.min(2.0, p1.w * 0.012));
+          const waveW = Math.max(6, p1.w * 0.26);
+          const driftL = ((segment.index * 37 + tWave * 22) % Math.max(24, p1.w * 1.4));
+          const driftR = ((segment.index * 53 + tWave * 20) % Math.max(24, p1.w * 1.4));
+          const lxWave = (p1.x - p1.w - r1 - sw1) - 12 - driftL;
+          const rxWave = (p1.x + p1.w + r1 + sw1) + 12 + driftR;
+          ctx.fillStyle = (nightV > 0.28) ? 'rgba(125, 211, 252, 0.20)' : 'rgba(224, 242, 254, 0.34)';
+          if (lxWave + waveW > 0) ctx.fillRect(lxWave, waveY, waveW, waveH);
+          if (rxWave < INTERNAL_WIDTH) ctx.fillRect(rxWave, waveY, waveW, waveH);
+        }
+        // Parede/aba inferior da viga da ponte (queda vertical visual)
+        this.drawPoly(ctx, p1.x - p1.w - r1 - gw1, segBottomY, p1.x - p1.w - r1, segBottomY, p2.x - p2.w - r2, topY, p2.x - p2.w - r2 - gw2, topY, '#1E293B');
+        this.drawPoly(ctx, p1.x + p1.w + r1, segBottomY, p1.x + p1.w + r1 + gw1, segBottomY, p2.x + p2.w + r2 + gw2, topY, p2.x + p2.w + r2, topY, '#1E293B');
+        // Viga lateral de concreto do tabuleiro
+        const beamCol = isLightSeg ? '#64748B' : '#475569';
+        this.drawPoly(ctx, p1.x - p1.w - r1 - bw1, segBottomY, p1.x - p1.w - r1, segBottomY, p2.x - p2.w - r2, topY, p2.x - p2.w - r2 - bw2, topY, beamCol);
+        this.drawPoly(ctx, p1.x + p1.w + r1, segBottomY, p1.x + p1.w + r1 + bw1, segBottomY, p2.x + p2.w + r2 + bw2, topY, p2.x + p2.w + r2, topY, beamCol);
       } else {
         // Grama lateral padrão (para em bottomY, sem invadir a pista/pit do segmento abaixo)
         this.drawPoly(ctx, 0, bottomY, p1.x - p1.w - r1, bottomY, p2.x - p2.w - r2, topY, 0, topY, c.grass);

@@ -4060,7 +4060,26 @@
           p.speed = Math.max(30, p.speed * 0.92);
           this.shake = Math.max(this.shake, 2.2);
           if (p.speed > 55) {
-            this.particlePool.spawn(tSign * 1.25, 0.05, p.z - 4, -tSign * 0.3, -0.25, 0.18, '#FFD700');
+            for (let sp = 0; sp < 3; sp++) {
+              this.particlePool.spawn(tSign * 1.25, 0.05, p.z - 4, -tSign * (0.25 + Math.random() * 0.35), -0.25 - Math.random() * 0.2, 0.18 + Math.random() * 0.08, sp % 2 === 0 ? '#FFD700' : '#F97316');
+            }
+          }
+        }
+        // 3. Faíscas e raspada leve nos guardrails
+        if (!p.inPitLane && !playerSeg.tunnel) {
+          const hitLeft = playerSeg.guardrailLeft && p.x < -1.16;
+          const hitRight = playerSeg.guardrailRight && p.x > 1.16;
+          if (hitLeft || hitRight) {
+            const gSign = hitRight ? 1 : -1;
+            p.x = gSign * 1.16;
+            p.bumpVelX = -gSign * Math.max(Math.abs(p.bumpVelX || 0), 0.28);
+            p.speed = Math.max(30, p.speed * 0.95);
+            this.shake = Math.max(this.shake, 1.8);
+            if (p.speed > 55) {
+              for (let sp = 0; sp < 2; sp++) {
+                this.particlePool.spawn(gSign * 1.22, 0.05, p.z - 4, -gSign * (0.25 + Math.random() * 0.35), -0.22 - Math.random() * 0.2, 0.18 + Math.random() * 0.08, sp === 0 ? '#FFD700' : '#F97316');
+              }
+            }
           }
         }
       }
@@ -4203,7 +4222,8 @@
         this.particlePool.spawn(p.x + (Math.random() - 0.5) * 0.16, 0.04, p.z, (Math.random() - 0.5) * 0.65, -0.18 - Math.random() * 0.25, 0.16, '#FDE047');
       }
 
-      this.audio.updateEngineRpm(p.rpm, isAccelerating || isPowerBraking, p.isNitro, p.model ? p.model.id : 'default');
+      const inTunnelAudio = !!(playerSeg && playerSeg.tunnel);
+      this.audio.updateEngineRpm(p.rpm, isAccelerating || isPowerBraking, p.isNitro, p.model ? p.model.id : 'default', inTunnelAudio);
       this.audio.setSkid(isSkidding && !isHardBraking);
       this.audio.setSurfaceFx(onRumble, rainFactor, speedRatio);
 
