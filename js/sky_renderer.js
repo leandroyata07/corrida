@@ -126,18 +126,6 @@
       const horizonY = INTERNAL_HEIGHT / 2;
       const scroll = this.skyScroll;
 
-      // Se a câmera estiver dentro do túnel, preenche o céu com a abóbada de rocha escura
-      // evitando qualquer vazamento ou corte do céu externo no teto!
-      if (baseSeg && !!baseSeg.tunnel) {
-        const isStone = (baseSeg.tunnel === 'stone') || (def && def.theme === 'SERRA');
-        const darkGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
-        darkGrad.addColorStop(0, isStone ? '#0D0907' : '#04070D');
-        darkGrad.addColorStop(1, isStone ? '#1A1410' : '#0B111A');
-        ctx.fillStyle = darkGrad;
-        ctx.fillRect(-20, -20, INTERNAL_WIDTH + 40, horizonY + 20);
-        return;
-      }
-
       if (def && def.id === 'teste') {
         this.renderSkyBase(ctx, def, horizonY, E, S, curveShift);
         this.renderSkyTeste(ctx, def, scroll, curveShift, horizonY, E, S);
@@ -1160,17 +1148,19 @@
       const W = INTERNAL_WIDTH;
       const H = INTERNAL_HEIGHT;
       const t = performance.now() / 1000;
+      const pSeg = (this.player && this.track) ? this.findSegment(this.player.z) : null;
+      const inTunnel = !!(pSeg && pSeg.tunnel);
       ctx.save();
 
       if (S.night > 0.02) {
         ctx.fillStyle = `rgba(6, 10, 40, ${(0.30 * S.night).toFixed(3)})`;
         ctx.fillRect(0, 0, W, H);
       }
-      if (S.dusk > 0.02) {
+      if (S.dusk > 0.02 && !inTunnel) {
         ctx.fillStyle = `rgba(255, 110, 30, ${(0.09 * S.dusk).toFixed(3)})`;
         ctx.fillRect(0, 0, W, H);
       }
-      if (S.rain > 0.02) {
+      if (S.rain > 0.02 && !inTunnel) {
         ctx.fillStyle = `rgba(30, 42, 58, ${(0.20 * S.rain).toFixed(3)})`;
         ctx.fillRect(0, 0, W, H);
         const n = Math.floor(120 * S.rain);
@@ -1185,7 +1175,7 @@
         }
         ctx.stroke();
       }
-      if (S.snow > 0.02) {
+      if (S.snow > 0.02 && !inTunnel) {
         ctx.fillStyle = `rgba(235, 242, 255, ${(0.10 * S.snow).toFixed(3)})`;
         ctx.fillRect(0, 0, W, H);
         const n = Math.floor(95 * S.snow);
@@ -1198,7 +1188,7 @@
           ctx.fill();
         }
       }
-      if (S.glare > 0.02 && S.sun > 0.1) {
+      if (S.glare > 0.02 && S.sun > 0.1 && !inTunnel) {
         const gx = W * 0.74;
         const gy = S.sunY;
         const gg = ctx.createRadialGradient(gx, gy, 6, gx, gy, 170);
@@ -1210,11 +1200,11 @@
         ctx.fillRect(0, 0, W, H);
       }
       if (this.lightningFlash > 0.02) {
-        // Clarão rápido e raio no horizonte durante tempestades noturnas
-        const fAlpha = Math.min(0.65, this.lightningFlash * 0.65);
+        // Clarão rápido; dentro do túnel mantém apenas o clarão atenuado e oculta o raio
+        const fAlpha = Math.min(0.65, this.lightningFlash * 0.65) * (inTunnel ? 0.45 : 1.0);
         ctx.fillStyle = `rgba(210, 235, 255, ${fAlpha.toFixed(3)})`;
         ctx.fillRect(0, 0, W, H);
-        if (this.lightningFlash > 0.55) {
+        if (this.lightningFlash > 0.55 && !inTunnel) {
           const lx = this.lightningX || (W * 0.5);
           ctx.strokeStyle = `rgba(255, 255, 255, ${Math.min(1, this.lightningFlash).toFixed(2)})`;
           ctx.lineWidth = 1.4;

@@ -59,7 +59,8 @@
       this.currentCameraDepth = CAMERA_DEPTH * (1.0 - spdFactor * 0.12);
       const camH = CAMERA_HEIGHT * (1.0 - spdFactor * 0.04);
 
-      const cameraX = this.finishingRace ? this.finishCameraX : (p.x * ROAD_WIDTH * 0.65);
+      const roadW = (typeof this.getRoadWidth === 'function') ? this.getRoadWidth() : ROAD_WIDTH;
+      const cameraX = this.finishingRace ? this.finishCameraX : (p.x * roadW * 0.65);
       const cameraY = this.finishingRace ? this.finishCameraY : (camH + playerWorldY);
       const drawnSegs = new Set();
       for (let n = 0; n < DRAW_DISTANCE; n++) {
@@ -78,7 +79,7 @@
         }
 
         if (drawnSegs) drawnSegs.add(segment.index);
-        this.renderSegment(ctx, segment, maxY);
+        this.renderSegment(ctx, segment, maxY, def);
         maxY = segment.p2.screen.y;
       }
 
@@ -112,7 +113,11 @@
           this.renderFinishArch(ctx, segment);
         }
 
-        if (segment.tunnelPortal && segment.p1.screen.y <= segment.clipY + 8) {
+        if (segment.tunnel && (drawnSegs.has(segment.index) || (segment.p1.screen.y - segment.p1.screen.w * 0.85 <= segment.clipY + 8))) {
+          this.renderTunnelBox(ctx, segment, baseSegment.tunnel && n <= 1);
+        }
+
+        if (segment.tunnelPortal === 'entry' && segment.p1.screen.y <= segment.clipY + 8) {
           this.renderTunnelPortal(ctx, segment, def);
         }
 
@@ -176,7 +181,7 @@
           if (needGsClip) ctx.restore();
         }
 
-        if (segment.scenery && segment.p1.screen.y <= segment.clipY + 2) {
+        if (segment.scenery && !segment.tunnel && segment.p1.screen.y <= segment.clipY + 2) {
           if (Array.isArray(segment.scenery)) {
             for (let sc = 0; sc < segment.scenery.length; sc++) {
               this.renderScenery(ctx, segment, segment.scenery[sc], def);
@@ -712,51 +717,126 @@
       ctx.restore();
     }
 
-    renderTunnelPortal(ctx, segment, def) {
+    renderTunnelBox(ctx, segment, isNearFront) {
       const p1 = segment.p1.screen;
-      if (p1.w < 8) return;
-      const isStone = (segment.tunnel === 'stone') || (def && def.theme === 'SERRA');
-      const portalH = p1.w * 0.95;
-      const postW = Math.max(3.5, p1.w * 0.16);
-      // wallDist = 1.38 posiciona os pilares fora da pista e da zebra (zebra termina em 1.17)
-      const leftInner = p1.x - p1.w * 1.38;
-      const rightInner = p1.x + p1.w * 1.38;
-      const leftOuter = leftInner - postW;
-      const rightOuter = rightInner + postW;
-      const topY = p1.y - portalH;
-      const bannerH = Math.max(5.5, p1.w * 0.22);
+      const p2 = segment.p2.screen;
+      if (p1.w <= 1.8 || segment.p2.camera.z <= CAMERA_DEPTH) return;
+      const isTg2 = (segment.tunnel === 'tg2');
+      const isStone = (segment.tunnel === 'stone');
+      const wallDist = isTg2 ? 1.32 : 1.38;
+      const wallH1 = p1.w * (isTg2 ? 0.78 : 0.90);
+      const wallH2 = p2.w * (isTg2 ? 0.78 : 0.90);
+      const roofY1 = p1.y - wallH1;
+      const roofY2 = p2.y - wallH2;
+      if (roofY1 > segment.clipY + 4 && roofY2 > segment.clipY + 4) return;
+      const botY1 = Math.min(p1.y + 1, segment.clipY + 2);
+      const botY2 = Math.min(p2.y + 1, segment.clipY + 2);
+      const leftWall1 = p1.x - p1.w * wallDist;
+      const leftWall2 = p2.x - p2.w * wallDist;
+      const rightWall1 = p1.x + p1.w * wallDist;
+      const rightWall2 = p2.x + p2.w * wallDist;
 
-      ctx.save();
-      // Parede de rocha da montanha acima do arco (veda o céu estritamente acima do pórtico, sem invadir a pista)
-      const rockCol = isStone ? '#2E221B' : '#0B111E';
-      if (topY > 0) {
-        ctx.fillStyle = rockCol;
-        ctx.fillRect(0, 0, INTERNAL_WIDTH, topY + 2);
+      const isLight = Math.floor(segment.index / 3) % 2 === 0;
+      const wallBase = isTg2 ? (isLight ? '#0C0D10' : '#050608') : (isStone ? (isLight ? '#221A15' : '#16100D') : (isLight ? '#121926' : '#0A0F18'));
+      const roofColor = isTg2 ? (isLight ? '#0A0B0E' : '#040507') : (isStone ? (isLight ? '#140E0C' : '#0D0907') : (isLight ? '#0D131C' : '#070B11'));
+
+      // Paredes sólidas opacas desenhadas de trás para frente (sem triângulos vazados nos cantos)
+      this.drawPoly(ctx, leftWall1, botY1, leftWall2, botY2, leftWall2, roofY2 - 1, leftWall1, roofY1 - 1, wallBase);
+      this.drawPoly(ctx, rightWall1, botY1, rightWall1, roofY1 - 1, rightWall2, roofY2 - 1, rightWall2, botY2, wallBase);
+      // Teto sólido opaco (sobreposição de 0.5px evita frestas sem cobrir lâmpadas distantes)
+      this.drawPoly(ctx, leftWall1 - 1, roofY1 - 0.5, rightWall1 + 1, roofY1 - 0.5, rightWall2 + 1, roofY2 + 0.5, leftWall2 - 1, roofY2 + 0.5, roofColor);
+
+      if (isNearFront) {
+        if (roofY1 > 0) {
+          ctx.fillStyle = roofColor;
+          ctx.fillRect(0, 0, INTERNAL_WIDTH, roofY1 + 2);
+        }
+        if (leftWall1 > 0) {
+          ctx.fillStyle = wallBase;
+          ctx.fillRect(0, roofY1 - 1, leftWall1 + 1, INTERNAL_HEIGHT - roofY1 + 2);
+        }
+        if (rightWall1 < INTERNAL_WIDTH) {
+          ctx.fillStyle = wallBase;
+          ctx.fillRect(rightWall1 - 1, roofY1 - 1, INTERNAL_WIDTH - rightWall1 + 2, INTERNAL_HEIGHT - roofY1 + 2);
+        }
       }
 
-      // Pilares laterais do portal
-      ctx.fillStyle = isStone ? '#3E2F26' : '#1E293B';
-      ctx.fillRect(leftOuter, topY, postW, portalH);
-      ctx.fillRect(rightInner, topY, postW, portalH);
-      ctx.fillStyle = isStone ? '#5A463B' : '#334155';
-      ctx.fillRect(leftOuter + postW * 0.3, topY, postW * 0.35, portalH);
-      ctx.fillRect(rightInner + postW * 0.35, topY, postW * 0.35, portalH);
+      // Iluminação no teto
+      if (isTg2 || isStone) {
+        if (segment.index % 5 === 0 && p1.w > 1.8) {
+          const lampW1 = Math.max(1.2, p1.w * 0.16);
+          const lampW2 = Math.max(0.9, p2.w * 0.16);
+          const lampCol = isTg2 ? '#F8FAFC' : '#FFF3B0';
+          const lampY1 = roofY1 + 0.6;
+          const lampY2 = Math.max(roofY2 + 0.5, lampY1 + 1.6);
+          this.drawPoly(ctx, p1.x - lampW1, lampY1, p1.x + lampW1, lampY1, p2.x + lampW2, lampY2, p2.x - lampW2, lampY2, lampCol);
+        }
+      } else {
+        const neonW1 = Math.max(1, p1.w * 0.04);
+        const neonW2 = Math.max(0.6, p2.w * 0.04);
+        const neonCol = (Math.floor(segment.index / 2) % 2 === 0) ? '#00E5FF' : '#FF007F';
+        this.drawPoly(ctx, p1.x - neonW1, roofY1, p1.x + neonW1, roofY1, p2.x + neonW2, roofY2, p2.x - neonW2, roofY2, neonCol);
+      }
+    }
 
-      // Arco superior
-      const spanW = rightOuter - leftOuter;
-      ctx.fillStyle = isStone ? '#2E221B' : '#0F172A';
-      ctx.fillRect(leftOuter, topY, spanW, bannerH);
-      ctx.strokeStyle = isStone ? '#8D6E63' : '#00E5FF';
-      ctx.lineWidth = Math.max(1, p1.w * 0.015);
-      ctx.strokeRect(leftOuter, topY, spanW, bannerH);
+    renderTunnelPortal(ctx, segment, def) {
+      const p1 = segment.p1.screen;
+      if (p1.w < 5) return;
+      const isTg2 = (segment.tunnel === 'tg2');
+      const isStone = (segment.tunnel === 'stone') || (def && def.theme === 'SERRA');
+      const wallDist = isTg2 ? 1.32 : 1.38;
+      const openH = p1.w * (isTg2 ? 0.78 : 0.90);
+      const wallAboveH = p1.w * (isTg2 ? 0.72 : 0.45);
+      const openTopY = p1.y - openH;
+      const facadeTopY = openTopY - wallAboveH;
+      const leftInner = p1.x - p1.w * wallDist;
+      const rightInner = p1.x + p1.w * wallDist;
 
-      // Placa de identificação no portal
-      if (p1.w > 30) {
-        ctx.fillStyle = isStone ? '#FFD54F' : '#00E5FF';
-        ctx.font = `bold ${Math.max(5.5, Math.floor(bannerH * 0.52))}px monospace`;
+      ctx.save();
+      // Parede sólida estilo Top Gear 2 cobrindo as laterais e acima da abertura (sem tampar o céu acima do muro!)
+      const wallMain = isTg2 ? '#7C3216' : (isStone ? '#3E2F26' : '#1E293B');
+      const wallTopShade = isTg2 ? '#5E240F' : (isStone ? '#2E221B' : '#0F172A');
+      const trimCol = isTg2 ? '#F59E0B' : (isStone ? '#8D6E63' : '#00E5FF');
+
+      // Parede esquerda e direita até as bordas da tela
+      if (leftInner > 0) {
+        ctx.fillStyle = wallMain;
+        ctx.fillRect(0, facadeTopY, leftInner, p1.y - facadeTopY);
+      }
+      if (rightInner < INTERNAL_WIDTH) {
+        ctx.fillStyle = wallMain;
+        ctx.fillRect(rightInner, facadeTopY, INTERNAL_WIDTH - rightInner, p1.y - facadeTopY);
+      }
+      // Parede sólida acima da abertura retangular
+      ctx.fillStyle = wallMain;
+      ctx.fillRect(Math.max(0, leftInner), facadeTopY, Math.min(INTERNAL_WIDTH, rightInner) - Math.max(0, leftInner), openTopY - facadeTopY);
+
+      // Friso superior do muro
+      ctx.fillStyle = wallTopShade;
+      ctx.fillRect(0, facadeTopY, INTERNAL_WIDTH, Math.max(1.5, p1.w * 0.04));
+
+      // Moldura interna destacada da boca do túnel
+      const frameT = Math.max(1.2, p1.w * 0.045);
+      ctx.fillStyle = trimCol;
+      ctx.fillRect(leftInner - frameT, openTopY - frameT, frameT, openH + frameT);
+      ctx.fillRect(rightInner, openTopY - frameT, frameT, openH + frameT);
+      ctx.fillRect(leftInner - frameT, openTopY - frameT, (rightInner - leftInner) + frameT * 2, frameT);
+
+      // Placa no topo acima da boca do túnel (como no Top Gear 2)
+      const signW = Math.max(16, (rightInner - leftInner) * 0.72);
+      const signH = Math.max(4, p1.w * 0.16);
+      const signX = p1.x - signW * 0.5;
+      const signY = facadeTopY - signH * 0.55;
+      ctx.fillStyle = '#E2E8F0';
+      ctx.fillRect(signX, signY, signW, signH);
+      ctx.strokeStyle = '#0F172A';
+      ctx.lineWidth = Math.max(0.6, p1.w * 0.012);
+      ctx.strokeRect(signX, signY, signW, signH);
+      if (p1.w > 22) {
+        ctx.fillStyle = isTg2 ? '#B91C1C' : '#0F172A';
+        ctx.font = `bold ${Math.max(4.5, Math.floor(signH * 0.62))}px monospace`;
         ctx.textAlign = 'center';
-        const label = isStone ? '▲ TÚNEL DA SERRA ▲' : '⚡ METRO TUNNEL ⚡';
-        ctx.fillText(label, p1.x, topY + bannerH * 0.68);
+        ctx.fillText(isTg2 ? 'LH44 TUNNEL' : (isStone ? 'TÚNEL DA SERRA' : 'METRO TUNNEL'), p1.x, signY + signH * 0.72);
       }
       ctx.restore();
     }
@@ -801,7 +881,7 @@
       ctx.restore();
     }
 
-    renderSegment(ctx, segment, maxY) {
+    renderSegment(ctx, segment, maxY, def = null) {
       const rawP1 = segment.p1.screen;
       let p2 = segment.p2.screen;
       const c = segment.color;
@@ -852,69 +932,25 @@
 
       // Laterais: Túnel 3D, Ponte Suspensa ou Grama Natural
       if (segment.tunnel) {
+        const isTg2 = (segment.tunnel === 'tg2');
         const isStone = (segment.tunnel === 'stone');
-        const wallDist = 1.38; // Posicionado além da zebra (rumble = 1.17) para nunca cortar a pista
-        const wallH1 = p1.w * 0.90;
-        const wallH2 = p2.w * 0.90;
-        const roofY1 = p1.y - wallH1;
-        const roofY2 = p2.y - wallH2;
-
+        const wallDist = isTg2 ? 1.32 : 1.38;
         const leftEdge1 = p1.x - p1.w - r1;
         const leftEdge2 = p2.x - p2.w - r2;
         const rightEdge1 = p1.x + p1.w + r1;
         const rightEdge2 = p2.x + p2.w + r2;
-
         const leftWall1 = p1.x - p1.w * wallDist;
         const leftWall2 = p2.x - p2.w * wallDist;
         const rightWall1 = p1.x + p1.w * wallDist;
         const rightWall2 = p2.x + p2.w * wallDist;
-
         const isLight = Math.floor(segment.index / 3) % 2 === 0;
-        const wallBase = isStone ? (isLight ? '#2A201A' : '#1C1512') : (isLight ? '#1A2332' : '#0F1622');
-        const wallHighlight = isStone ? '#3D2F27' : '#2C3B54';
-        const walkCol = isStone ? (isLight ? '#382B22' : '#271D17') : (isLight ? '#1E293B' : '#131B26');
+        const walkCol = isTg2 ? (isLight ? '#27272A' : '#18181B') : (isStone ? (isLight ? '#382B22' : '#271D17') : (isLight ? '#1E293B' : '#131B26'));
 
-        // Acostamento/calçada entre a zebra e a parede do túnel
+        // Acostamento/calçada entre a zebra e a parede do túnel (paredes sólidas são desenhadas no passo trás-para-frente)
         this.drawPoly(ctx, leftWall1, segBottomY, leftEdge1, segBottomY, leftEdge2, topY, leftWall2, topY, walkCol);
         this.drawPoly(ctx, rightEdge1, segBottomY, rightWall1, segBottomY, rightWall2, topY, rightEdge2, topY, walkCol);
-
-        // Parede Esquerda e Direita (além do acostamento, estendendo até as bordas da tela)
-        this.drawPoly(ctx, 0, segBottomY, leftWall1, segBottomY, leftWall2, topY, 0, topY, wallBase);
-        this.drawPoly(ctx, rightWall1, segBottomY, INTERNAL_WIDTH, segBottomY, INTERNAL_WIDTH, topY, rightWall2, topY, wallBase);
-
-        // Teto do Túnel (Abóbada escura conectando os dois lados)
-        const roofColor = isStone ? (isLight ? '#140E0C' : '#0D0907') : (isLight ? '#0D131C' : '#070B11');
-        this.drawPoly(ctx, leftWall1, roofY1, rightWall1, roofY1, rightWall2, roofY2, leftWall2, roofY2, roofColor);
-
-        // Preenchimento de rocha escura acima do teto para que o céu exterior nunca vaze
-        const rockCap = isStone ? '#140E0C' : '#070B11';
-        if (roofY2 > 0) {
-          ctx.fillStyle = rockCap;
-          ctx.fillRect(0, 0, INTERNAL_WIDTH, roofY2 + 2);
-        }
-
-        // Iluminação interna no teto do túnel
-        if (isStone) {
-          if (segment.index % 6 === 0 && p1.w > 12) {
-            const lampW = Math.max(2, p1.w * 0.08);
-            ctx.fillStyle = '#FFA726';
-            ctx.fillRect(p1.x - lampW * 0.5, roofY1, lampW, Math.max(1.5, wallH1 * 0.06));
-            // Brilho dourado no asfalto
-            const spotGrad = ctx.createRadialGradient(p1.x, p1.y - 4, 2, p1.x, p1.y - 4, p1.w * 0.5);
-            spotGrad.addColorStop(0, 'rgba(255, 183, 77, 0.22)');
-            spotGrad.addColorStop(1, 'rgba(255, 183, 77, 0)');
-            ctx.fillStyle = spotGrad;
-            ctx.beginPath();
-            ctx.ellipse(p1.x, p1.y - 4, p1.w * 0.5, Math.max(2, (segBottomY - topY) * 2), 0, 0, Math.PI * 2);
-            ctx.fill();
-          }
-        } else {
-          // Túnel Metro: Tiras contínuas de LED Neon no centro do teto
-          const neonW1 = Math.max(1, p1.w * 0.04);
-          const neonW2 = Math.max(0.6, p2.w * 0.04);
-          const neonCol = (Math.floor(segment.index / 2) % 2 === 0) ? '#00E5FF' : '#FF007F';
-          this.drawPoly(ctx, p1.x - neonW1, roofY1, p1.x + neonW1, roofY1, p2.x + neonW2, roofY2, p2.x - neonW2, roofY2, neonCol);
-        }
+        this.drawPoly(ctx, 0, bottomY, leftWall1, bottomY, leftWall2, topY, 0, topY, '#050608');
+        this.drawPoly(ctx, rightWall1, bottomY, INTERNAL_WIDTH, bottomY, INTERNAL_WIDTH, topY, rightWall2, topY, '#050608');
       } else if (segment.bridge) {
         // Laterais da Ponte / Viaduto: Abismo escuro nas laterais (para em bottomY, sem invadir o segmento abaixo)
         const abyssCol = '#0A0E17';
@@ -1096,12 +1132,14 @@
         );
       }
 
-      // Faixa Central Tracejada (omitida na reta limpa do Grid de Fórmula 1)
+      // Faixas Tracejadas (3 faixas em todo o jogo, omitidas na reta limpa do Grid)
       const inGridZone = (segment.index >= 7 && segment.index <= START_LINE_SEG + 1);
       if (!inGridZone && c.lane !== 'transparent') {
-        const laneW1 = p1.w / 28;
-        const laneW2 = p2.w / 28;
-        this.drawPoly(ctx, p1.x - laneW1, segBottomY, p1.x + laneW1, segBottomY, p2.x + laneW2, topY, p2.x - laneW2, topY, c.lane);
+        const laneW1 = p1.w / 38;
+        const laneW2 = p2.w / 38;
+        const off = 0.295;
+        this.drawPoly(ctx, p1.x - p1.w * off - laneW1, segBottomY, p1.x - p1.w * off + laneW1, segBottomY, p2.x - p2.w * off + laneW2, topY, p2.x - p2.w * off - laneW2, topY, c.lane);
+        this.drawPoly(ctx, p1.x + p1.w * off - laneW1, segBottomY, p1.x + p1.w * off + laneW1, segBottomY, p2.x + p2.w * off + laneW2, topY, p2.x + p2.w * off - laneW2, topY, c.lane);
       }
     }
 
@@ -1118,7 +1156,8 @@
 
     renderScenery(ctx, segment, scenery, def) {
       const scale = segment.p1.screen.scale;
-      const sX = segment.p1.screen.x + (scale * scenery.offset * ROAD_WIDTH * REF_WIDTH / 2);
+      const roadW = (typeof this.getRoadWidth === 'function') ? this.getRoadWidth() : ROAD_WIDTH;
+      const sX = segment.p1.screen.x + (scale * scenery.offset * roadW * REF_WIDTH / 2);
       const sY = segment.p1.screen.y;
       const size = 95 * scale * (REF_WIDTH / 2);
 
@@ -1400,7 +1439,7 @@
           ctx.ellipse(0, -size * 10.2, size * 2.2, size * 0.8, 0, 0, Math.PI * 2);
           ctx.fill();
         }
-      } else if (scenery.type === 'sign_right' || scenery.type === 'sign_left') {
+      } else if (scenery.type === 'sign_right' || scenery.type === 'sign_left' || scenery.type === 'sign_downhill') {
         // Placa indicativa de curva estilo autódromo com poste listrado e sombra no solo
         const sw = size * 1.65;
         const sh = size * 1.22;
@@ -1462,19 +1501,40 @@
 
         ctx.fillStyle = '#111111';
         ctx.beginPath();
-        if (scenery.type === 'sign_right') {
-          // Ponteiro único apontando para a direita ▶
-          ctx.moveTo(cx - aw * 0.5, cy - ah * 0.5);
-          ctx.lineTo(cx + aw * 0.5, cy);
-          ctx.lineTo(cx - aw * 0.5, cy + ah * 0.5);
+        if (scenery.type === 'sign_downhill') {
+          // Rampa de descida íngreme + seta apontando para baixo
+          ctx.moveTo(cx - aw * 0.55, cy - ah * 0.25);
+          ctx.lineTo(cx + aw * 0.55, cy + ah * 0.45);
+          ctx.lineTo(cx - aw * 0.55, cy + ah * 0.45);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = '#111111';
+          ctx.lineWidth = Math.max(1.0, size * 0.12);
+          ctx.beginPath();
+          ctx.moveTo(cx - aw * 0.30, cy - ah * 0.48);
+          ctx.lineTo(cx + aw * 0.42, cy + ah * 0.08);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(cx + aw * 0.48, cy + ah * 0.12);
+          ctx.lineTo(cx + aw * 0.18, cy + ah * 0.12);
+          ctx.lineTo(cx + aw * 0.36, cy - ah * 0.14);
+          ctx.closePath();
+          ctx.fill();
         } else {
-          // Ponteiro único apontando para a esquerda ◀
-          ctx.moveTo(cx + aw * 0.5, cy - ah * 0.5);
-          ctx.lineTo(cx - aw * 0.5, cy);
-          ctx.lineTo(cx + aw * 0.5, cy + ah * 0.5);
+          if (scenery.type === 'sign_right') {
+            // Ponteiro único apontando para a direita ▶
+            ctx.moveTo(cx - aw * 0.5, cy - ah * 0.5);
+            ctx.lineTo(cx + aw * 0.5, cy);
+            ctx.lineTo(cx - aw * 0.5, cy + ah * 0.5);
+          } else {
+            // Ponteiro único apontando para a esquerda ◀
+            ctx.moveTo(cx + aw * 0.5, cy - ah * 0.5);
+            ctx.lineTo(cx - aw * 0.5, cy);
+            ctx.lineTo(cx + aw * 0.5, cy + ah * 0.5);
+          }
+          ctx.closePath();
+          ctx.fill();
         }
-        ctx.closePath();
-        ctx.fill();
 
         if (isNight) {
           ctx.restore();

@@ -221,7 +221,14 @@ class TrackBuilder {
 
         const prevY = (idx === 0) ? 0 : segments[idx - 1].p2.world.y;
         let y2 = prevY;
-        if (maxHill !== 0) {
+        const maxHillStep = sec.hillStep || 0;
+        if (maxHillStep !== 0) {
+          const phase = (i / segCount) * Math.PI;
+          const currentH = (1 - Math.cos(phase)) * 0.5 * maxHillStep;
+          const nextPhase = ((i + 1) / segCount) * Math.PI;
+          const nextH = (1 - Math.cos(nextPhase)) * 0.5 * maxHillStep;
+          y2 = prevY + (nextH - currentH);
+        } else if (maxHill !== 0) {
           const phase = (i / segCount) * Math.PI * 2;
           const currentH = (1 - Math.cos(phase)) * 0.5 * maxHill;
           const nextPhase = ((i + 1) / segCount) * Math.PI * 2;
@@ -283,6 +290,11 @@ class TrackBuilder {
         }
 
         // 3. Povoamento Rítmico das Margens (Cada 6 a 8 segmentos)
+        const isSteepDownhill = ((sec.hillStep || 0) <= -1100 || (sec.hill || 0) <= -800);
+        if (isSteepDownhill && !isTunnel && !isBridge && i === 4) {
+          sceneries.push({ type: 'sign_downhill', offset: -1.72 });
+          sceneries.push({ type: 'sign_downhill', offset: 1.72 });
+        }
         const isSharp = Math.abs(sec.curve) >= 1.5;
         if (isSharp) {
           // Curva acentuada: Placas refletivas com setas no lado externo da curva
@@ -301,7 +313,9 @@ class TrackBuilder {
           }
         } else {
           // Reta ou curva suave: Postes de iluminação, flora regional e outdoors retrô
-          if (sec.bridge) {
+          if (isTunnel) {
+            // Dentro do túnel não há postes, árvores nem outdoors; iluminação vem do teto
+          } else if (sec.bridge) {
             // Pontes e viadutos contam com postes duplos iluminados
             if (idx % 10 === 0) {
               sceneries.push({ type: 'streetlamp', offset: -1.68 });

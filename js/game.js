@@ -605,6 +605,10 @@
       this.seasonGridOrder = botIndices;
     }
 
+    getRoadWidth() {
+      return ROAD_WIDTH;
+    }
+
     areGrandstandsEnabled(def = null) {
       const trackDef = def || (typeof TRACK_DEFINITIONS !== 'undefined' ? TRACK_DEFINITIONS[this.trackIndex] : null);
       if (trackDef && trackDef.isTestTrack) return true;
@@ -1594,17 +1598,19 @@
 
     project(p, cameraX, cameraY, cameraZ) {
       const depth = this.currentCameraDepth || CAMERA_DEPTH;
+      const roadW = this.getRoadWidth();
       p.camera.x = (p.world.x || 0) - cameraX;
       p.camera.y = (p.world.y || 0) - cameraY;
       p.camera.z = (p.world.z || 0) - cameraZ;
       p.screen.scale = depth / p.camera.z;
       p.screen.x = (INTERNAL_WIDTH / 2) + (p.screen.scale * p.camera.x * REF_WIDTH / 2);
       p.screen.y = (INTERNAL_HEIGHT / 2) - (p.screen.scale * p.camera.y * INTERNAL_HEIGHT / 2);
-      p.screen.w = (p.screen.scale * ROAD_WIDTH * REF_WIDTH / 2);
+      p.screen.w = (p.screen.scale * roadW * REF_WIDTH / 2);
     }
 
     projectInterpolated(seg, pct) {
       const depth = this.currentCameraDepth || CAMERA_DEPTH;
+      const roadW = this.getRoadWidth();
       const camX = (1 - pct) * seg.p1.camera.x + pct * seg.p2.camera.x;
       const camY = (1 - pct) * seg.p1.camera.y + pct * seg.p2.camera.y;
       const camZ = Math.max(depth + 1, (1 - pct) * seg.p1.camera.z + pct * seg.p2.camera.z);
@@ -1612,7 +1618,7 @@
       return {
         x: (INTERNAL_WIDTH / 2) + (scale * camX * REF_WIDTH / 2),
         y: (INTERNAL_HEIGHT / 2) - (scale * camY * INTERNAL_HEIGHT / 2),
-        w: scale * ROAD_WIDTH * REF_WIDTH / 2
+        w: scale * roadW * REF_WIDTH / 2
       };
     }
 
@@ -3939,8 +3945,8 @@
           this.shake = Math.max(this.shake, Math.min(1.4, overDiff * 0.04));
         }
       } else if (p.speed > 10 && slope > 0) {
-        // Subindo (slope > 0): o peso da subida segura o carro
-        const gravityResistance = slope * 280 * dt;
+        // Subindo (slope > 0): o peso da subida segura o carro de forma suave (50% menor)
+        const gravityResistance = slope * 200 * dt;
         p.speed = Math.max(25, p.speed - gravityResistance);
       }
 
@@ -4022,7 +4028,42 @@
       }
       p.x = Math.max(Math.min(p.x, 2.25), -2.25);
 
-      // Colisão física com o guardrail das arquibancadas em todas as pistas (quando ativadas)
+      // Colisão física com o guardrail das arquibancadas e paredes/portal do túnel
+      if (playerSeg) {
+        const aheadSeg = this.findSegment(p.z + SEGMENT_LENGTH);
+        // 1. Batida na parede frontal do portal do túnel (antes de entrar, se estiver fora da boca)
+        const entrySeg = (playerSeg.tunnelPortal === 'entry') ? playerSeg : ((aheadSeg && aheadSeg.tunnelPortal === 'entry') ? aheadSeg : null);
+        if (entrySeg && Math.abs(p.x) > 1.24 && !p.inPitLane) {
+          const dzPortal = this.shortestDeltaZ(p.z, entrySeg.p1.world.z);
+          if (dzPortal <= 60 && dzPortal >= -95) {
+            const pSign = (p.x >= 0) ? 1 : -1;
+            p.z = this.wrapZ(entrySeg.p1.world.z - 96);
+            p.x = pSign * 1.10;
+            p.bumpVelX = -pSign * 0.65;
+            p.speed = Math.max(25, p.speed * 0.35);
+            this.shake = Math.max(this.shake, 3.6);
+            if (p.collisionCooldown <= 0) {
+              this.audio.playCrash();
+              this.vibrate(70);
+              p.collisionCooldown = 0.25;
+            }
+            for (let sp = 0; sp < 6; sp++) {
+              this.particlePool.spawn(p.x, 0.06, p.z + 10, (Math.random() - 0.5) * 1.2, -0.35 - Math.random() * 0.35, 0.25, sp % 2 === 0 ? '#FFD700' : '#F97316');
+            }
+          }
+        }
+        // 2. Paredes laterais dentro do túnel
+        if ((playerSeg.tunnel || (aheadSeg && aheadSeg.tunnel)) && Math.abs(p.x) > 1.18) {
+          const tSign = (p.x >= 0) ? 1 : -1;
+          p.x = tSign * 1.18;
+          p.bumpVelX = -tSign * Math.max(Math.abs(p.bumpVelX || 0), 0.32);
+          p.speed = Math.max(30, p.speed * 0.92);
+          this.shake = Math.max(this.shake, 2.2);
+          if (p.speed > 55) {
+            this.particlePool.spawn(tSign * 1.25, 0.05, p.z - 4, -tSign * 0.3, -0.25, 0.18, '#FFD700');
+          }
+        }
+      }
       if (playerSeg && this.areGrandstandsEnabled()) {
         const aheadSeg = this.findSegment(p.z + SEGMENT_LENGTH);
         const gsList = [];
@@ -4077,7 +4118,24 @@
       const targetRoll = (-playerSeg.curve * 0.012) + (p.steerAngle * 0.016) * (p.speed / 200);
       this.cameraRoll += (targetRoll - this.cameraRoll) * 7.5 * dt;
 
-      // Faíscas metálicas ao raspar no guard-rail / muretas laterais ou zebra em alta velocidade
+      // Fumaça sutil de frenagem forte
+      if (this.state === 'RACING' && p.isBraking && p.speed > 130 && !isPowerBraking && Math.random() < 0.45) {
+        this.particlePool.spawn(
+          p.x + (Math.random() - 0.5) * 0.24, -0.04, p.z - 6,
+          (Math.random() - 0.5) * 0.35, -0.18 - Math.random() * 0.18,
+          0.22, '#E2E8F0'
+        );
+      }
+
+      // Faíscas/poeira ao raspar forte na zebra em alta velocidade, ou no guard-rail / muretas laterais
+      if (absX >= 0.96 && absX <= 1.08 && p.speed > 165 && !p.inPitLane && Math.random() < 0.35) {
+        const curbSide = (p.x > 0 ? 1 : -1);
+        this.particlePool.spawn(
+          p.x + curbSide * 0.10, -0.02, p.z - 5,
+          -curbSide * (0.15 + Math.random() * 0.2), -0.20,
+          0.16, Math.random() < 0.5 ? '#FACC15' : '#F8FAFC'
+        );
+      }
       if (absX >= 1.20 && p.speed > 55 && !p.inPitLane) {
         const sparkSide = (p.x > 0 ? 1 : -1);
         const sparkX = p.x + sparkSide * 0.12;
@@ -4225,7 +4283,7 @@
 
           // A CÂMERA PARA exatamente no momento em que o nosso carro bandeirou:
           this.finishCamOriginZ = this.wrapZ(p.z - PLAYER_Z_OFFSET);
-          this.finishCameraX = p.x * ROAD_WIDTH * 0.65;
+          this.finishCameraX = p.x * this.getRoadWidth() * 0.65;
           const refSeg = this.findSegment(p.z);
           const refPercent = (p.z % SEGMENT_LENGTH) / SEGMENT_LENGTH;
           const playerWorldY = (1 - refPercent) * refSeg.p1.world.y + refPercent * refSeg.p2.world.y;
@@ -4243,7 +4301,11 @@
             this.lapBannerTimer = 3.2;
             this.audio.playBeep(880, 0.15);
             setTimeout(() => this.audio.playBeep(1100, 0.25), 160);
-            if (this.radio) this.radio.speak("Atenção: última volta! Dê tudo de si!", true);
+            if (this.radio) {
+              const p1Car = this.cars && this.cars.reduce((best, c) => (!best || c.totalDistance > best.totalDistance) ? c : best, null);
+              const closeLeader = p1Car && !p1Car.isPlayer && (p1Car.totalDistance - p.totalDistance) < 4500;
+              this.radio.speak(closeLeader ? "Última volta! Líder logo à frente, ataque total!" : "Atenção: última volta! Dê tudo de si!", true);
+            }
           } else {
             this.isLastLapBanner = false;
             if (this.radio) this.radio.speak(`Volta ${p.laps + 1}! Mantenha a pressão!`, false);
@@ -4398,14 +4460,18 @@
           const pDistZ = this.shortestDeltaZ(this.player.z, bot.z);
           const isPlayerAttacking = (playerOnSameLane && pDistZ < 0 && pDistZ > -260 && this.player.speed > bot.speed - 12);
 
+          const maxApex = 0.68;
+          const maxStdApex = 0.64;
+          const maxLaneLim = 0.78;
+
           if (isPlayerAttacking && Math.abs(botSeg.curve) < 1.5) {
             // Defesa ativa: fecha a linha de ultrapassagem do jogador com firmeza proporcional à personalidade
             const defRate = (pers === 'AGGRESSIVE') ? 3.5 : ((pers === 'TECHNICAL') ? 2.6 : 1.9);
             bot.targetX += (this.player.x - bot.targetX) * defRate * dt;
-            bot.targetX = Math.max(-0.85, Math.min(0.85, bot.targetX));
+            bot.targetX = Math.max(-maxLaneLim, Math.min(maxLaneLim, bot.targetX));
           } else if (pers === 'TECHNICAL' && botSeg.curve !== 0) {
             // Técnico: tangência perfeita no apex e linha cirúrgica na curva
-            const apexX = Math.max(-0.78, Math.min(0.78, -botSeg.curve * 0.34));
+            const apexX = Math.max(-maxApex, Math.min(maxApex, -botSeg.curve * 0.34));
             bot.targetX += (apexX - bot.targetX) * 2.8 * dt;
           } else if (pers === 'PRESSURE_PRONE' && playerOnSameLane && Math.abs(pDistZ) < 160 && pDistZ < 0 && Math.abs(this.player.x - bot.x) < 0.42) {
             // Propenso a pressão: oscila levemente sob pressão extrema, mas mantém ritmo forte
@@ -4416,22 +4482,23 @@
             }
           } else {
             if (botSeg.curve !== 0) {
-              const apexX = Math.max(-0.72, Math.min(0.72, -botSeg.curve * 0.26));
+              const apexX = Math.max(-maxStdApex, Math.min(maxStdApex, -botSeg.curve * 0.26));
               bot.targetX += (apexX - bot.targetX) * 2.1 * dt;
-            } else if (bot.inSlipstream && leadCar && leadDist > 110) {
-              // Em vácuo: alinha com rapidez atrás do carro da frente para embalar e preparar slingshot
+            } else if (bot.inSlipstream && leadCar && leadDist > 420) {
+              // Em vácuo: alinha atrás do carro da frente para embalar, e já sai para ultrapassar abaixo de 420
               bot.targetX += (leadCar.x - bot.targetX) * 3.4 * dt;
             } else {
               bot.laneChangeTimer -= dt;
               if (bot.laneChangeTimer <= 0) {
                 bot.laneChangeTimer = 2.4 + Math.random() * 3.0;
-                bot.targetX = (Math.random() - 0.5) * 1.15;
+                bot.targetX = (Math.random() - 0.5) * 0.95;
               }
             }
           }
         }
 
         let blocked = false;
+        let urgentDodge = false;
         if (bot.bumpBoostTimer > 0) {
           bot.bumpBoostTimer -= dt;
         }
@@ -4460,21 +4527,43 @@
           }
 
           // 2. CARRO À FRENTE NO MESMO TRILHO (distZ > 0):
-          if (distZ > 0 && distZ < 360 && latDiff < 0.38) {
+          if (distZ > 0 && distZ < 520 && latDiff < 0.38) {
             blocked = true;
-            const passDist = (bot.aiPersonality === 'AGGRESSIVE') ? 340 : 300;
+            const passDist = (bot.aiPersonality === 'AGGRESSIVE') ? 500 : 460;
             const canCommitPass = (distZ < passDist && (bot.speed >= other.speed - 8 || (bot.slipstreamIntensity || 0) > 0.10));
             if (this.raceTimer > 2.8 && canCommitPass) {
-              // Estilingue (Slingshot): abre lateralmente mais cedo e com folga para passar limpo sem bater na traseira
-              const passDir = (other.x >= 0) ? -0.68 : 0.68;
-              bot.targetX = Math.max(-0.84, Math.min(0.84, other.x + passDir));
+              // 3 faixas globais: usa os limites da pista (-0.74, 0, +0.74) para ultrapassagens arrojadas sem bater na traseira
+              const lanes3 = [-0.74, 0, 0.74];
+              let bestLane = bot.targetX;
+              let bestCost = Infinity;
+              for (let li = 0; li < lanes3.length; li++) {
+                const lx = lanes3[li];
+                let cost = Math.abs(lx - bot.x) * 32;
+                for (let m = 0; m < this.cars.length; m++) {
+                  if (m === i) continue;
+                  const mc = this.cars[m];
+                  if (mc.eliminated || (!!bot.inPitLane !== !!mc.inPitLane)) continue;
+                  const mdz = this.shortestDeltaZ(mc.z, bot.z);
+                  if (mdz > -75 && mdz < 460 && Math.abs(mc.x - lx) < 0.34) {
+                    cost += 600 - Math.max(0, mdz);
+                  }
+                }
+                if (cost < bestCost) {
+                  bestCost = cost;
+                  bestLane = lx;
+                }
+              }
+              bot.targetX = bestLane;
+              if (distZ < 260 && latDiff < 0.38 && bot.speed > other.speed - 4) {
+                urgentDodge = true;
+              }
               bot.slipstreamDecayTimer = 1.2;
             }
-            // Controle preventivo de aproximação (só reduz quando está realmente perto sem espaço lateral)
-            if (distZ < 105 && latDiff < 0.36 && bot.speed > other.speed + 4) {
-              targetSpeed = Math.min(targetSpeed, other.speed * 0.97);
-              if (distZ < 72 && latDiff < 0.32) {
-                bot.speed = Math.max(other.speed * 0.95, bot.speed - 170 * dt);
+            // Controle preventivo de aproximação (evita bater na traseira caso todas as faixas estejam ocupadas)
+            if (distZ < 120 && latDiff < 0.34 && bot.speed > other.speed + 2) {
+              targetSpeed = Math.min(targetSpeed, other.speed * 0.95);
+              if (distZ < 85 && latDiff < 0.30) {
+                bot.speed = Math.max(other.speed * 0.93, bot.speed - 220 * dt);
               }
             }
           }
@@ -4512,8 +4601,15 @@
               bot.targetX = botPs * (1.58 + (((bot.id || 0) % 3) - 1) * 0.20);
             }
             if ((bot.x * botPs) >= 1.04) {
+              const wasInPit = !!bot.inPitLane;
               bot.inPitLane = true;
               bot.pitEntered = true;
+              if (!wasInPit && this.radio && bot.totalDistance > p.totalDistance && (bot.totalDistance - p.totalDistance) < 5000) {
+                if (!this.lastPitRadioTime || (this.raceTimer - this.lastPitRadioTime) > 8.0) {
+                  this.lastPitRadioTime = this.raceTimer;
+                  this.radio.speak(`${bot.driverName || 'Rival'} entrou nos boxes!`, false);
+                }
+              }
               bot.isNitro = false;
               bot.nitroTimer = 0;
               bot.nitroDecayTimer = 0;
@@ -4576,6 +4672,10 @@
             bot.x = 1.12;
             bot.speed *= 0.96;
           }
+          if (botSeg.tunnel && Math.abs(bot.x) > 1.14) {
+            bot.x = (bot.x >= 0 ? 1 : -1) * 1.14;
+            bot.speed *= 0.94;
+          }
         }
 
         // Aplicação de aceleração e frenagem do Bot
@@ -4621,13 +4721,13 @@
           bot.targetX = (bot.x > 0 ? 0.70 : -0.70);
           bot.speed = Math.max(40, bot.speed - 90 * dt);
         } else if (!botInPitFlow) {
-          bot.targetX = Math.max(-0.84, Math.min(0.84, bot.targetX));
+          bot.targetX = Math.max(-0.78, Math.min(0.78, bot.targetX));
         }
         const prevBotX = bot.x;
         const isAggroBot = (bot.aiPersonality === 'AGGRESSIVE');
-        const botLatRate = botInPitFlow ? 2.8 : (blocked ? (isAggroBot ? 1.85 : 1.55) : (isAggroBot ? 1.55 : 1.35));
+        const botLatRate = botInPitFlow ? 2.8 : (urgentDodge ? 4.4 : (blocked ? (isAggroBot ? 2.25 : 1.85) : (isAggroBot ? 1.55 : 1.35)));
         let latStep = (bot.targetX - bot.x) * botLatRate * dt;
-        const maxLatStep = (botInPitFlow ? 2.4 : (isAggroBot ? 0.92 : 0.78)) * dt;
+        const maxLatStep = (botInPitFlow ? 2.4 : (urgentDodge ? 2.3 : (isAggroBot ? 1.10 : 0.90))) * dt;
         if (latStep > maxLatStep) latStep = maxLatStep;
         else if (latStep < -maxLatStep) latStep = -maxLatStep;
         bot.x += latStep;
@@ -4670,28 +4770,36 @@
         const dx = p.x - bot.x;
         const absDx = Math.abs(dx);
 
-        // Som de vento cortando (Whoosh) ao ultrapassar rival em vácuo ou alta velocidade
+        // Som de vento cortando (Whoosh) bidirecional ao ultrapassar ou ser ultrapassado em alta velocidade
         const prevDz = bot.lastOvertakeDz !== undefined ? bot.lastOvertakeDz : dz;
         bot.lastOvertakeDz = dz;
-        if (prevDz < 0 && dz >= 0 && dz <= 45 && absDx < 0.85 && p.speed > 130 && (p.speed - bot.speed) > 15) {
+        const playerPassedBot = (prevDz < 0 && dz >= 0 && dz <= 45 && p.speed > 130 && (p.speed - bot.speed) > 15);
+        const botPassedPlayer = (prevDz >= 0 && dz < 0 && dz >= -45 && bot.speed > 130 && (bot.speed - p.speed) > 15);
+        if ((playerPassedBot || botPassedPlayer) && absDx < 0.85) {
           if (!this.lastWhooshTime || (this.raceTimer - this.lastWhooshTime) > 0.45) {
             this.lastWhooshTime = this.raceTimer;
+            const fastSpeed = playerPassedBot ? p.speed : bot.speed;
             if (this.audio && typeof this.audio.playWhoosh === 'function') {
-              this.audio.playWhoosh(Math.min(1.2, p.speed / 200));
+              this.audio.playWhoosh(Math.min(1.2, fastSpeed / (playerPassedBot ? 200 : 225)));
+            }
+            if (botPassedPlayer) {
+              this.shake = Math.max(this.shake, 0.55);
             }
           }
         }
 
-        // Largura física de contato lateral calibrada (permite disputa porta-a-porta bem próxima e natural)
-        const COLLISION_WIDTH = 0.325;
-        const tunneledRear = (prevDz < 0 && dz >= -66 && dz < 95 && absDx < 0.28 && p.speed > bot.speed);
+        // Largura física de contato lateral calibrada (proporcional à largura da pista, permitindo 3 carros lado a lado na pista TESTE)
+        const roadWScale = ROAD_WIDTH / this.getRoadWidth();
+        const COLLISION_WIDTH = 0.325 * roadWScale;
+        const rearWidth = 0.28 * roadWScale;
+        const tunneledRear = (prevDz < 0 && dz >= -66 && dz < 95 && absDx < rearWidth && p.speed > bot.speed);
 
         // Ignora carros fora do alcance visual e físico (cobrindo comprimento total + esquinas + anti-tunelamento)
         if (!tunneledRear && (dz <= -105 || dz >= 95 || absDx >= COLLISION_WIDTH)) continue;
 
         let didCollide = false;
 
-        if ((dz <= -52 || tunneledRear) && absDx < 0.28 && p.speed >= bot.speed - 5) {
+        if ((dz <= -52 || tunneledRear) && absDx < rearWidth && p.speed >= bot.speed - 5) {
           // ========================================================
           // 1. COLISÃO TRASEIRA (ESTILO TOP GEAR):
           // Jogador bateu na traseira do rival à frente!
@@ -4783,6 +4891,7 @@
       }
 
       // Colisão mútua entre bots da CPU para evitar que passem um por dentro do outro
+      const botColWidth = 0.325 * (ROAD_WIDTH / this.getRoadWidth());
       for (let i = 0; i < this.cars.length; i++) {
         const carA = this.cars[i];
         if (carA.isPlayer) continue;
@@ -4794,8 +4903,8 @@
           const dx = carA.x - carB.x;
           const absDx = Math.abs(dx);
 
-          if (dz <= 46 && absDx < 0.325) {
-            const overlap = (0.325 - absDx);
+          if (dz <= 46 && absDx < botColWidth) {
+            const overlap = (botColWidth - absDx);
             const dirX = (dx >= 0) ? 1 : -1;
             const botBounce = (this.raceTimer < 6.0 ? 0.08 : 0.14);
             carA.x = Math.max(-1.95, Math.min(1.95, carA.x + dirX * overlap * 0.42));
