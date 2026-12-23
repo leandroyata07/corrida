@@ -4322,7 +4322,9 @@
           }
         }
         this.currentGhostTrail = [];
-        this.currentLapTime = 0;
+        if (p.laps < TOTAL_LAPS) {
+          this.currentLapTime = 0;
+        }
 
         this.audio.playBeep(659, 0.25);
         this.lapBannerTimer = 2.0;
