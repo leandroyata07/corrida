@@ -3736,7 +3736,7 @@
       const targetCamDepth = (this.player && this.player.isNitro && this.state === 'RACING') ? (CAMERA_DEPTH * 0.90) : CAMERA_DEPTH;
       this.currentCameraDepth += (targetCamDepth - (this.currentCameraDepth || CAMERA_DEPTH)) * Math.min(1, dt * 6);
       if (this.greenLightsTimer > 0) this.greenLightsTimer -= dt;
-      if (this.state === 'RACING') {
+      if (this.state === 'RACING' && !this.finishingRace) {
         this.raceTimer += dt;
         this.currentLapTime += dt;
       }
@@ -3747,11 +3747,10 @@
       const playerSeg = this.findSegment(p.z);
 
       if (this.finishingRace) {
-        this.finishTimer -= dt;
-        const elapsed = this.finishDuration - this.finishTimer;
+        this.finishElapsed = (this.finishElapsed || 0) + dt;
 
         // Desaceleração suave e alinhamento reto do carro pós-bandeirada
-        p.speed = Math.max(80, p.speed * 0.993);
+        p.speed = Math.max(45, p.speed * 0.990);
         p.steerAngle *= 0.88;
         p.x += (0 - p.x) * 0.02;
         p.isBraking = false;
@@ -3765,26 +3764,73 @@
         this.audio.setSkid(false);
         this.audio.setSurfaceFx(false, 0, 0);
 
+        if (!this.finishConfirmed) {
+          this.finishWaveTimer = (this.finishWaveTimer || 0) - dt;
+          if (this.finishWaveTimer <= 0) {
+            this.finishWaveTimer = 1.1;
+            this.initFinishFireworks(p.finishRank || 1, true, true);
+          }
+        }
         if (this.finishFireworks && this.finishFireworks.length > 0) {
           this.updateFinishFireworks(dt);
         }
 
-        // Efeito fade até a classificação: inicia suave em 1.0s e chega a 1.0 em 3.0s
-        const fadeStart = 1.0;
-        if (elapsed >= fadeStart) {
-          this.finishFadeAlpha = Math.min(1.0, (elapsed - fadeStart) / (this.finishDuration - fadeStart));
+        // Aguarda ação do jogador (Enter, botão do controle, touch ou clique) após 0.65s
+        if (!this.finishConfirmed && this.finishElapsed > 0.65) {
+          const hasConfirmInput = !!(
+            this.input.justPressedEnter ||
+            this.input.justPressedNitro ||
+            this.input.justPressedEsc ||
+            this.input.justPressedLeaderboard ||
+            this.input.lastCanvasClick
+          );
+          if (hasConfirmInput) {
+            this.finishConfirmed = true;
+            this.finishFadeTimer = 1.1;
+            this.input.lastCanvasClick = null;
+            this.input.clearPulses();
+          }
+        }
+
+        if (this.finishConfirmed) {
+          this.finishFadeTimer -= dt;
+          this.finishFadeAlpha = Math.min(1.0, Math.max(0, 1.0 - (this.finishFadeTimer / 1.1)));
+          if (this.finishFadeTimer <= 0) {
+            this.finishingRace = false;
+            this.finishConfirmed = false;
+            this.preFinishShow = false;
+            this.finishFireworks = [];
+            this.finishConfetti = [];
+            this.finishFadeAlpha = 0;
+            this.finishRace();
+            this.input.clearPulses();
+            return;
+          }
         } else {
           this.finishFadeAlpha = 0;
         }
-
-        if (this.finishTimer <= 0) {
-          this.finishingRace = false;
-          this.finishFadeAlpha = 0;
-          this.finishRace();
-          this.input.clearPulses();
-          return;
-        }
       } else {
+        if (this.gameMode !== 'TIME_TRIAL' && this.state === 'RACING' && p && p.laps >= (TOTAL_LAPS - 1)) {
+          const distToFinish = p.nextLapTarget - p.totalDistance;
+          if (distToFinish <= 115 * SEGMENT_LENGTH && distToFinish > 0) {
+            if (!this.preFinishShow) {
+              this.preFinishShow = true;
+              this.preFinishIntensity = 0.35;
+              this.preFinishWaveTimer = 0.90;
+              this.initFinishFireworks(1, true);
+            } else {
+              this.preFinishIntensity = Math.min(1.0, (this.preFinishIntensity || 0.35) + dt * 1.0);
+              this.preFinishWaveTimer = (this.preFinishWaveTimer || 0) - dt;
+              if (this.preFinishWaveTimer <= 0) {
+                this.preFinishWaveTimer = 0.90;
+                this.initFinishFireworks(1, true, true);
+              }
+            }
+          }
+        }
+        if (this.preFinishShow) {
+          this.updateFinishFireworks(dt);
+        }
         if (this.input.justPressedNitro && p.nitroCharges > 0 && p.nitroTimer <= 0 && this.state === 'RACING' && !p.inPitLane && !p.pitEntered) {
           p.nitroCharges--;
           p.nitroTimer = 3.0 + (p.nitroDurationBonus || 0);
@@ -4296,10 +4342,13 @@
 
           // Inicia transição de finalização: aguarda 3 segundos com câmera parada e fade até a classificação
           this.finishingRace = true;
-          this.finishDuration = 3.0;
-          this.finishTimer = 3.0;
+          this.finishConfirmed = false;
+          this.finishElapsed = 0;
+          this.finishWaveTimer = 1.1;
+          this.preFinishShow = false;
+          this.preFinishIntensity = 1.0;
           this.finishFadeAlpha = 0;
-          this.initFinishFireworks(p.finishRank || 1);
+          this.initFinishFireworks(p.finishRank || 1, false);
 
           // A CÂMERA PARA exatamente no momento em que o nosso carro bandeirou:
           this.finishCamOriginZ = this.wrapZ(p.z - PLAYER_Z_OFFSET);
@@ -5065,50 +5114,129 @@
       return this.cachedRankedCars;
     }
 
-    initFinishFireworks(rank) {
-      this.finishFireworks = [];
-      if (rank > 3) return;
-      const colors = ['#FFD700', '#00E5FF', '#FF3D71', '#00E676', '#FF9100'];
-      const bursts = rank === 1 ? 7 : 4;
+    initFinishFireworks(rank, isPreFinish = false, appendWave = false) {
+      if (!this.finishFireworks) this.finishFireworks = [];
+      if (!this.finishConfetti) this.finishConfetti = [];
+      if (!isPreFinish || appendWave) {
+        this.finishFireworks = this.finishFireworks.filter(f => f.life > 0);
+      } else {
+        this.finishFireworks = [];
+        this.finishConfetti = [];
+      }
+
+      const colors = ['#FFD700', '#00E5FF', '#FF3D71', '#00E676', '#FF9100', '#E040FB', '#FFEA00', '#38BDF8'];
+      const bursts = appendWave ? 4 : (isPreFinish ? 7 : (rank <= 3 ? 10 : 7));
+      if (!this.finishBurstFlashes) this.finishBurstFlashes = [];
+      if (isPreFinish && !appendWave) this.finishBurstFlashes = [];
+      const colorOffset = Math.floor(Math.random() * colors.length);
       for (let b = 0; b < bursts; b++) {
-        const cx = 48 + Math.random() * (INTERNAL_WIDTH - 96);
-        const cy = 22 + Math.random() * 58;
-        const delay = b * 0.32;
-        const col = colors[b % colors.length];
-        for (let i = 0; i < 16; i++) {
-          const ang = (i / 16) * Math.PI * 2 + Math.random() * 0.2;
-          const spd = 28 + Math.random() * 44;
+        const cx = 34 + Math.random() * (INTERNAL_WIDTH - 68);
+        const cy = 18 + Math.random() * 58;
+        const delay = b < 3 ? (b * 0.06) : (b * 0.22);
+        const col = colors[(b + colorOffset) % colors.length];
+        const col2 = colors[(b + colorOffset + 3) % colors.length];
+        this.finishBurstFlashes.push({ x: cx, y: cy, delay, life: 0.26, maxLife: 0.26, color: col, r: 16 + Math.random() * 10 });
+        // Anel externo (crisântemo) + anel interno contrastante
+        const outerCount = 24;
+        for (let i = 0; i < outerCount; i++) {
+          const ang = (i / outerCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.14;
+          const spd = 34 + Math.random() * 28;
           this.finishFireworks.push({
-            x: cx, y: cy,
+            x: cx, y: cy, px: cx, py: cy, px2: cx, py2: cy,
             vx: Math.cos(ang) * spd,
             vy: Math.sin(ang) * spd,
             delay,
-            life: 0.95,
-            maxLife: 0.95,
-            color: col
+            life: 1.15,
+            maxLife: 1.15,
+            color: (i % 3 === 0) ? col2 : col,
+            size: (i % 2 === 0) ? 2.4 : 1.7,
+            twinkle: (i % 2 === 0)
+          });
+        }
+        const innerCount = 12;
+        for (let i = 0; i < innerCount; i++) {
+          const ang = (i / innerCount) * Math.PI * 2 + 0.25;
+          const spd = 15 + Math.random() * 14;
+          this.finishFireworks.push({
+            x: cx, y: cy, px: cx, py: cy, px2: cx, py2: cy,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            delay,
+            life: 0.90,
+            maxLife: 0.90,
+            color: col2,
+            size: 1.6,
+            twinkle: true
+          });
+        }
+      }
+
+      // Explosões de confetes direto no ar sobre o pórtico de chegada + chuva contínua
+      if (!appendWave) {
+        const confCount = isPreFinish ? 85 : 95;
+        for (let c = 0; c < confCount; c++) {
+          const isBurst = c < 50;
+          const bx = isBurst ? (INTERNAL_WIDTH * (0.28 + (c % 3) * 0.22) + (Math.random() - 0.5) * 24) : Math.random() * INTERNAL_WIDTH;
+          const by = isBurst ? (26 + Math.random() * 44) : (-6 - Math.random() * 60);
+          this.finishConfetti.push({
+            x: bx,
+            y: by,
+            vx: isBurst ? ((Math.random() - 0.5) * 65) : ((Math.random() - 0.5) * 28),
+            vy: isBurst ? (-18 + Math.random() * 52) : (42 + Math.random() * 48),
+            w: 2.2 + Math.random() * 2.4,
+            h: 1.3 + Math.random() * 1.5,
+            rot: Math.random() * Math.PI * 2,
+            vrot: (Math.random() - 0.5) * 11,
+            color: colors[c % colors.length]
           });
         }
       }
     }
 
     updateFinishFireworks(dt) {
-      for (let i = 0; i < this.finishFireworks.length; i++) {
-        const fw = this.finishFireworks[i];
-        if (fw.delay > 0) {
-          fw.delay -= dt;
-          continue;
+      if (this.finishBurstFlashes) {
+        for (let i = 0; i < this.finishBurstFlashes.length; i++) {
+          const fl = this.finishBurstFlashes[i];
+          if (fl.delay > 0) fl.delay -= dt;
+          else if (fl.life > 0) fl.life -= dt;
         }
-        if (fw.life > 0) {
-          fw.x += fw.vx * dt;
-          fw.y += fw.vy * dt;
-          fw.vy += 28 * dt;
-          fw.life -= dt;
+      }
+      if (this.finishFireworks) {
+        for (let i = 0; i < this.finishFireworks.length; i++) {
+          const fw = this.finishFireworks[i];
+          if (fw.delay > 0) {
+            fw.delay -= dt;
+            continue;
+          }
+          if (fw.life > 0) {
+            fw.px2 = fw.px;
+            fw.py2 = fw.py;
+            fw.px = fw.x;
+            fw.py = fw.y;
+            fw.x += fw.vx * dt;
+            fw.y += fw.vy * dt;
+            fw.vx *= (1 - 1.15 * dt);
+            fw.vy += 30 * dt;
+            fw.life -= dt;
+          }
+        }
+      }
+      if (this.finishConfetti) {
+        for (let i = 0; i < this.finishConfetti.length; i++) {
+          const cf = this.finishConfetti[i];
+          cf.x += (cf.vx + Math.sin(cf.rot * 2) * 10) * dt;
+          cf.y += cf.vy * dt;
+          cf.rot += cf.vrot * dt;
+          if (cf.y > INTERNAL_HEIGHT + 8) {
+            cf.y = -6;
+            cf.x = Math.random() * INTERNAL_WIDTH;
+          }
         }
       }
     }
 
     finishRace() {
-      this.state = (this.gameMode === 'CHAMPIONSHIP') ? 'RACE_TIMES' : 'RACE_RESULT';
+      this.state = (this.gameMode === 'TIME_TRIAL') ? 'RACE_RESULT' : 'RACE_TIMES';
       this.isQualifying = false;
       this.qualifiedGridPos = 0;
       this.qualifiedLapTime = 0;
@@ -5430,7 +5558,7 @@
 
       this.renderParticles(ctx);
 
-      if (this.player && this.state === 'RACING' && (this.player.isNitro || this.player.speed > this.getEffectiveMaxSpeed(this.player) * 0.92)) {
+      if (this.player && this.state === 'RACING' && (this.player.isNitro || this.player.speed > this.getEffectiveMaxSpeed(this.player) * 0.78)) {
         this.renderSpeedLines(ctx);
       }
       ctx.restore();
@@ -5459,6 +5587,15 @@
         ctx.textAlign = 'center';
         ctx.strokeText('🏁 BANDEIRA QUADRICULADA! 🏁', INTERNAL_WIDTH / 2, 44);
         ctx.fillText('🏁 BANDEIRA QUADRICULADA! 🏁', INTERNAL_WIDTH / 2, 44);
+        if (!this.finishConfirmed && (this.finishElapsed || 0) > 0.65) {
+          const promptPulse = 0.65 + 0.35 * Math.sin(performance.now() / 200);
+          ctx.globalAlpha = promptPulse;
+          ctx.font = 'bold 6.5px monospace';
+          ctx.lineWidth = 2.2;
+          ctx.fillStyle = '#FFFFFF';
+          ctx.strokeText('PRESSIONE [ENTER], BOTÃO OU TOQUE PARA RESULTADOS', INTERNAL_WIDTH / 2, 58);
+          ctx.fillText('PRESSIONE [ENTER], BOTÃO OU TOQUE PARA RESULTADOS', INTERNAL_WIDTH / 2, 58);
+        }
         ctx.restore();
 
         if (this.finishFadeAlpha > 0) {

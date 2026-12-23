@@ -869,6 +869,7 @@
         const pitSide = pitHintSeg ? (pitHintSeg.pitSide || 1) : 1;
         const lapBannerShowing = (this.lapBannerTimer > 0 && !this.finishingRace);
         const pitUnlocked = !!(this.player && this.raceTimer > 6.5 && this.player.totalDistance > (START_LINE_Z + 1800));
+        const pitFinalLap = (this.gameMode !== 'TIME_TRIAL' && this.player && this.player.laps >= (TOTAL_LAPS - 1));
         if (this.player.inPitLane && this.pitProgress > 0) {
           const pw = 136;
           const ph = 16;
@@ -884,7 +885,7 @@
           ctx.textAlign = 'center';
           ctx.font = 'bold 6.4px monospace';
           ctx.fillText(`⛽ PIT LANE (140 KM/H): ${Math.round(this.pitProgress * 100)}%`, INTERNAL_WIDTH / 2, py + 8.5);
-        } else if (pitHintSeg && pitUnlocked && this.player.pitUsedLap !== this.player.laps) {
+        } else if (pitHintSeg && pitUnlocked && !pitFinalLap && !this.finishingRace && !this.player.finished && this.player.pitUsedLap !== this.player.laps) {
           const needNitro = this.player.nitroCharges < 3;
           const blinkPit = (Math.sin(performance.now() / 140) + 1) * 0.5;
           // Só mostra o pill central quando o banner de volta NÃO está na tela para não conflitar
@@ -952,15 +953,63 @@
       }
 
       // ========================================================
-      // 6. FOGOS NA LINHA DE CHEGADA (PÓDIO NA BANDEIRADA)
+      // 6. SHOW PIROTÉCNICO + CONFETES NA CHEGADA E BANDEIRADA
       // ========================================================
-      if (this.finishingRace && this.finishFireworks && this.finishFireworks.length > 0) {
-        for (let i = 0; i < this.finishFireworks.length; i++) {
-          const fw = this.finishFireworks[i];
-          if (fw.delay > 0 || fw.life <= 0) continue;
-          ctx.globalAlpha = Math.max(0, fw.life / fw.maxLife);
-          ctx.fillStyle = fw.color;
-          ctx.fillRect(fw.x - 1, fw.y - 1, 2.2, 2.2);
+      if (this.preFinishShow || this.finishingRace) {
+        if (this.finishBurstFlashes && this.finishBurstFlashes.length > 0) {
+          for (let i = 0; i < this.finishBurstFlashes.length; i++) {
+            const fl = this.finishBurstFlashes[i];
+            if (fl.delay > 0 || fl.life <= 0) continue;
+            const fa = Math.max(0, fl.life / fl.maxLife);
+            ctx.globalAlpha = fa * 0.35;
+            ctx.fillStyle = fl.color;
+            ctx.beginPath();
+            ctx.arc(fl.x, fl.y, fl.r * (1.2 - fa * 0.4), 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        if (this.finishFireworks && this.finishFireworks.length > 0) {
+          const nowT = performance.now() * 0.025;
+          for (let i = 0; i < this.finishFireworks.length; i++) {
+            const fw = this.finishFireworks[i];
+            if (fw.delay > 0 || fw.life <= 0) continue;
+            let alpha = Math.max(0, fw.life / fw.maxLife);
+            if (fw.twinkle && alpha < 0.45) {
+              alpha *= (0.4 + 0.6 * Math.abs(Math.sin(nowT + i)));
+            }
+            ctx.globalAlpha = alpha * 0.35;
+            ctx.fillStyle = fw.color;
+            const sz = fw.size || 2.0;
+            ctx.fillRect(fw.x - sz * 1.1, fw.y - sz * 1.1, sz * 2.2, sz * 2.2);
+
+            ctx.globalAlpha = alpha;
+            ctx.strokeStyle = fw.color;
+            ctx.lineWidth = sz * 0.85;
+            ctx.beginPath();
+            ctx.moveTo(fw.px2 !== undefined ? fw.px2 : (fw.px !== undefined ? fw.px : fw.x), fw.py2 !== undefined ? fw.py2 : (fw.py !== undefined ? fw.py : fw.y));
+            ctx.lineTo(fw.px !== undefined ? fw.px : fw.x, fw.py !== undefined ? fw.py : fw.y);
+            ctx.lineTo(fw.x, fw.y);
+            ctx.stroke();
+
+            ctx.fillStyle = fw.color;
+            ctx.fillRect(fw.x - sz * 0.55, fw.y - sz * 0.55, sz * 1.1, sz * 1.1);
+            if (alpha > 0.72) {
+              ctx.fillStyle = '#FFFFFF';
+              ctx.fillRect(fw.x - sz * 0.22, fw.y - sz * 0.22, sz * 0.44, sz * 0.44);
+            }
+          }
+        }
+        if (this.finishConfetti && this.finishConfetti.length > 0) {
+          for (let i = 0; i < this.finishConfetti.length; i++) {
+            const cf = this.finishConfetti[i];
+            ctx.save();
+            ctx.translate(cf.x, cf.y);
+            ctx.rotate(cf.rot);
+            ctx.globalAlpha = 0.90;
+            ctx.fillStyle = cf.color;
+            ctx.fillRect(-cf.w * 0.5, -cf.h * 0.5, cf.w, cf.h);
+            ctx.restore();
+          }
         }
         ctx.globalAlpha = 1;
       }

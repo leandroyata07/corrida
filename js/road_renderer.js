@@ -55,9 +55,9 @@
       const normalMax = this.getEffectiveMaxSpeed(this.player);
       const overspeedRatio = Math.max(0, (spd - normalMax) / 70);
       const spdFactor = Math.min(1.0, (spd / normalMax) * 0.70 + overspeedRatio * 0.30);
-      // Sensação de velocidade: FOV dinâmico suave mantendo a altura da pista e horizonte equilibrados
-      this.currentCameraDepth = CAMERA_DEPTH * (1.0 - spdFactor * 0.12);
-      const camH = CAMERA_HEIGHT * (1.0 - spdFactor * 0.04);
+      // Sensação de velocidade: FOV dinâmico mais agressivo em alta velocidade mantendo o horizonte equilibrado
+      this.currentCameraDepth = CAMERA_DEPTH * (1.0 - spdFactor * 0.24);
+      const camH = CAMERA_HEIGHT * (1.0 - spdFactor * 0.09);
 
       const roadW = (typeof this.getRoadWidth === 'function') ? this.getRoadWidth() : ROAD_WIDTH;
       const cameraX = this.finishingRace ? this.finishCameraX : (p.x * roadW * 0.65);
@@ -111,6 +111,11 @@
 
         if (segment.index === START_LINE_SEG && segment.p1.screen.y <= segment.clipY + 4) {
           this.renderFinishArch(ctx, segment);
+        }
+
+        if ((this.preFinishShow || this.finishingRace) && segment.p1.screen.w > 2.2 && segment.p1.screen.y <= segment.clipY + 6 &&
+            (segment.index >= totalSegs - 75 || segment.index <= START_LINE_SEG + 6) && (segment.index % 6 === 0)) {
+          this.renderTracksidePyro(ctx, segment);
         }
 
         if (segment.tunnel && (drawnSegs.has(segment.index) || (segment.p1.screen.y - segment.p1.screen.w * 0.85 <= segment.clipY + 8))) {
@@ -249,7 +254,9 @@
                     isNitro: !!bot.isNitro,
                     wheelPhase: bot.z * 0.035,
                     isNight: isDark,
-                    speed: bot.speed
+                    speed: bot.speed,
+                    glBatcher: (this._glRecording && this.glBatcher) ? this.glBatcher : null,
+                    clipped: needClip
                   }
                 );
                 if (carW >= 14 && bot.driverCode) {
@@ -314,6 +321,7 @@
         ];
         const rBody = Math.max(0.65, p1.w * 0.018);
         const rHead = Math.max(0.45, p1.w * 0.011);
+        const fastCrowd = !!(typeof TRACK_DEFINITIONS !== 'undefined' && TRACK_DEFINITIONS[this.trackIndex] && TRACK_DEFINITIONS[this.trackIndex].isTestTrack);
         for (let t = 0; t < tiers.length; t++) {
           for (let sub = 0; sub < 2; sub++) {
             const seed = (segment.index * 17 + t * 7 + sub * 11);
@@ -323,6 +331,22 @@
             const skin = skinCols[(seed * 3 + t) % skinCols.length];
             const hair = hairCols[(seed * 5 + sub) % hairCols.length];
             const isWoman = ((seed + t) % 2 === 1);
+            if (fastCrowd) {
+              // Torcida nítida via fillRect (zero ctx.arc por espectador -> muito mais leve na CPU!)
+              ctx.fillStyle = shirt;
+              ctx.fillRect(cx - rBody, cy - rBody * 1.15, rBody * 2, rBody * 1.15);
+              if (isWoman && p1.w > 13) {
+                ctx.fillStyle = hair;
+                ctx.fillRect(cx - rHead * 1.15, cy - rBody * 1.95, rHead * 2.3, rBody * 1.1);
+              }
+              ctx.fillStyle = skin;
+              ctx.fillRect(cx - rHead, cy - rBody * 1.55 - rHead, rHead * 2, rHead * 2);
+              if (p1.w > 16) {
+                ctx.fillStyle = hair;
+                ctx.fillRect(cx - rHead, cy - rBody * 1.68 - rHead, rHead * 2, rHead * 0.9);
+              }
+              continue;
+            }
             // Ombros/tronco arredondados
             ctx.fillStyle = shirt;
             ctx.beginPath();
@@ -675,6 +699,61 @@
       }
     }
 
+    renderTracksidePyro(ctx, segment) {
+      const p1 = segment.p1.screen;
+      const intensity = this.finishingRace ? 1.0 : Math.max(0.35, Math.min(1.0, this.preFinishIntensity || 1.0));
+      const t = performance.now() * 0.012 + segment.index * 1.7;
+      const cols = ['#FFD700', '#00E5FF', '#FF3D71', '#00E676', '#FF9100'];
+      const col = cols[segment.index % cols.length];
+      ctx.save();
+      for (const side of [-1, 1]) {
+        const bx = p1.x + p1.w * side * 1.18;
+        const by = p1.y;
+        const maxH = p1.w * 0.42 * intensity;
+        const puffR = Math.max(2.0, p1.w * 0.16 * intensity);
+
+        // Base do canhão pirotécnico na mureta
+        const baseW = Math.max(1.8, p1.w * 0.05);
+        const baseH = Math.max(1.5, p1.w * 0.045);
+        ctx.globalAlpha = intensity;
+        ctx.fillStyle = '#1E293B';
+        ctx.fillRect(bx - baseW * 0.5, by - baseH, baseW, baseH);
+
+        // Nuvens de fumaça branca da pirotecnia subindo
+        ctx.globalAlpha = 0.34 * intensity;
+        ctx.fillStyle = '#F1F5F9';
+        ctx.beginPath();
+        ctx.arc(bx, by - maxH * 0.50, puffR, 0, Math.PI * 2);
+        ctx.arc(bx + side * puffR * 0.35, by - maxH * 0.85, puffR * 0.78, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Clarão na saída do canhão
+        ctx.globalAlpha = 0.90 * intensity;
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.arc(bx, by - baseH, Math.max(1.5, p1.w * 0.055 * intensity), 0, Math.PI * 2);
+        ctx.fill();
+
+        // Feixes/faíscas disparados para cima em leque
+        const sparkW = Math.max(1.2, p1.w * 0.028);
+        for (let k = 0; k < 8; k++) {
+          const prog = ((t * 0.32 + k * 0.125) % 1.0);
+          const spread = ((k % 5) - 2) * p1.w * 0.055 * prog;
+          const sx = bx + spread;
+          const sy = by - baseH - prog * maxH;
+          const syPrev = by - baseH - Math.max(0, prog - 0.18) * maxH;
+          ctx.globalAlpha = (1.0 - prog * 0.85) * intensity;
+          ctx.strokeStyle = (k % 3 === 0) ? '#FFFFFF' : col;
+          ctx.lineWidth = sparkW;
+          ctx.beginPath();
+          ctx.moveTo(bx + spread * 0.65, syPrev);
+          ctx.lineTo(sx, sy);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+
     renderFinishArch(ctx, segment) {
       const p1 = segment.p1.screen;
       if (p1.w < 12 || p1.y <= INTERNAL_HEIGHT / 2) return;
@@ -798,17 +877,18 @@
       this.drawPoly(ctx, leftWall1 - 1, roofY1 - 0.5, rightWall1 + 1, roofY1 - 0.5, rightWall2 + 1, roofY2 + 0.5, leftWall2 - 1, roofY2 + 0.5, roofColor);
 
       if (isNearFront) {
+        const useGl = !!(this._glRecording && this.glBatcher);
         if (roofY1 > 0) {
-          ctx.fillStyle = roofColor;
-          ctx.fillRect(0, 0, INTERNAL_WIDTH, roofY1 + 2);
+          if (useGl) this.glBatcher.pushRect(0, 0, INTERNAL_WIDTH, roofY1 + 2, roofColor);
+          else { ctx.fillStyle = roofColor; ctx.fillRect(0, 0, INTERNAL_WIDTH, roofY1 + 2); }
         }
         if (leftWall1 > 0) {
-          ctx.fillStyle = wallBase;
-          ctx.fillRect(0, roofY1 - 1, leftWall1 + 1, INTERNAL_HEIGHT - roofY1 + 2);
+          if (useGl) this.glBatcher.pushRect(0, roofY1 - 1, leftWall1 + 1, INTERNAL_HEIGHT - roofY1 + 2, wallBase);
+          else { ctx.fillStyle = wallBase; ctx.fillRect(0, roofY1 - 1, leftWall1 + 1, INTERNAL_HEIGHT - roofY1 + 2); }
         }
         if (rightWall1 < INTERNAL_WIDTH) {
-          ctx.fillStyle = wallBase;
-          ctx.fillRect(rightWall1 - 1, roofY1 - 1, INTERNAL_WIDTH - rightWall1 + 2, INTERNAL_HEIGHT - roofY1 + 2);
+          if (useGl) this.glBatcher.pushRect(rightWall1 - 1, roofY1 - 1, INTERNAL_WIDTH - rightWall1 + 2, INTERNAL_HEIGHT - roofY1 + 2, wallBase);
+          else { ctx.fillStyle = wallBase; ctx.fillRect(rightWall1 - 1, roofY1 - 1, INTERNAL_WIDTH - rightWall1 + 2, INTERNAL_HEIGHT - roofY1 + 2); }
         }
       }
 
@@ -1116,14 +1196,31 @@
         const spotY = (segBottomY + topY) * 0.5;
         const rx = p1.w * 0.44;
         const ry = Math.max(2.5, (segBottomY - topY) * 2.8);
-        const glow = ctx.createRadialGradient(spotX, spotY, 2, spotX, spotY, rx);
-        glow.addColorStop(0, 'rgba(255, 238, 140, 0.35)');
-        glow.addColorStop(0.5, 'rgba(255, 215, 90, 0.18)');
-        glow.addColorStop(1, 'rgba(255, 190, 60, 0)');
-        ctx.fillStyle = glow;
-        ctx.beginPath();
-        ctx.ellipse(spotX, spotY, rx, ry, 0, 0, Math.PI * 2);
-        ctx.fill();
+        if (def && def.isTestTrack && typeof document !== 'undefined') {
+          if (!this._lampGlowSprite) {
+            const gc = document.createElement('canvas');
+            gc.width = 64;
+            gc.height = 64;
+            const gg = gc.getContext('2d');
+            const grad = gg.createRadialGradient(32, 32, 2, 32, 32, 32);
+            grad.addColorStop(0, 'rgba(255, 238, 140, 0.35)');
+            grad.addColorStop(0.5, 'rgba(255, 215, 90, 0.18)');
+            grad.addColorStop(1, 'rgba(255, 190, 60, 0)');
+            gg.fillStyle = grad;
+            gg.fillRect(0, 0, 64, 64);
+            this._lampGlowSprite = gc;
+          }
+          ctx.drawImage(this._lampGlowSprite, spotX - rx, spotY - ry, rx * 2, ry * 2);
+        } else {
+          const glow = ctx.createRadialGradient(spotX, spotY, 2, spotX, spotY, rx);
+          glow.addColorStop(0, 'rgba(255, 238, 140, 0.35)');
+          glow.addColorStop(0.5, 'rgba(255, 215, 90, 0.18)');
+          glow.addColorStop(1, 'rgba(255, 190, 60, 0)');
+          ctx.fillStyle = glow;
+          ctx.beginPath();
+          ctx.ellipse(spotX, spotY, rx, ry, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
 
         // Reflexo vertical no asfalto molhado em corridas de chuva
         if (this.envCur && this.envCur.s.rain > 0.04) {
@@ -1228,6 +1325,10 @@
     }
 
     drawPoly(ctx, x1, y1, x2, y2, x3, y3, x4, y4, color) {
+      if (this._glRecording && this.glBatcher) {
+        this.glBatcher.pushQuad(x1, y1, x2, y2, x3, y3, x4, y4, color);
+        return;
+      }
       ctx.fillStyle = color;
       ctx.beginPath();
       ctx.moveTo(x1, y1);
@@ -1560,8 +1661,13 @@
 
         if (isNight) {
           ctx.save();
-          ctx.shadowColor = '#FFEA00';
-          ctx.shadowBlur = Math.max(1.5, size * 0.35);
+          if (!(def && def.isTestTrack)) {
+            ctx.shadowColor = '#FFEA00';
+            ctx.shadowBlur = Math.max(1.5, size * 0.35);
+          } else {
+            ctx.fillStyle = 'rgba(255, 234, 0, 0.28)';
+            ctx.fillRect(ix - 1, iy - 1, iw + 2, ih + 2);
+          }
           ctx.fillStyle = '#FFD54F';
           ctx.fillRect(ix, iy, iw, ih);
 
