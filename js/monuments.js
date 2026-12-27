@@ -1572,54 +1572,94 @@ const MonumentArt = {
       const w = b.w;
       const h = b.h;
 
-      // Cor do corpo do edifício
-      ctx.fillStyle = isNight ? (b.colN || '#0F172A') : (isDusk ? (b.colD || '#33202E') : (b.col || '#334155'));
-      ctx.fillRect(x, y, w, h);
+      const mainCol = isNight ? (b.colN || ((i % 2 === 0) ? '#0F172A' : '#1E293B'))
+        : (isDusk ? (b.colD || ((i % 2 === 0) ? '#261B2E' : '#33202E'))
+          : (b.col || ((i % 2 === 0) ? '#334155' : '#475569')));
+      const sideCol = isNight ? '#090E1A' : (isDusk ? '#18101E' : '#1E293B');
+      const trimCol = isNight ? '#334155' : (isDusk ? '#64748B' : '#94A3B8');
 
-      // Antena / Mastro no topo com baliza vermelha
-      if (b.spire) {
-        const sx = x + w * 0.5 - 1;
-        ctx.fillStyle = isNight ? '#94A3B8' : '#CBD5E1';
-        ctx.fillRect(sx, y - 14, 2, 14);
-        if (isNight || isDusk) {
-          const blink = (Math.sin(nowSec * 5 + i * 2) > 0);
-          ctx.fillStyle = blink ? '#EF4444' : '#7F1D1D';
-          ctx.fillRect(sx - 0.5, y - 15, 3, 2);
-        }
+      // Corpo principal + face lateral sombreada para profundidade 3D + friso no topo
+      ctx.fillStyle = mainCol;
+      ctx.fillRect(x, y, w, h);
+      const sideW = Math.max(2, Math.floor(w * 0.22));
+      ctx.fillStyle = sideCol;
+      ctx.fillRect(x + w - sideW, y, sideW, h);
+      ctx.fillStyle = trimCol;
+      ctx.fillRect(x, y, w, 1);
+
+      // Topo arquitetônico variado (escalonado, inclinado ou torre) por edifício
+      const archSeed = (Math.round(b.x) + i * 7 + w) % 7;
+      let topAnchorY = y;
+      if (b.step || (w >= 12 && h >= 22 && archSeed < 2)) {
+        const cw = Math.max(4, Math.floor(w * 0.54));
+        const ch = 4;
+        const cx = x + Math.floor((w - cw) * 0.5);
+        ctx.fillStyle = mainCol;
+        ctx.fillRect(cx, y - ch, cw, ch);
+        ctx.fillStyle = sideCol;
+        ctx.fillRect(cx + cw - 2, y - ch, 2, ch);
+        ctx.fillStyle = trimCol;
+        ctx.fillRect(cx, y - ch, cw, 1);
+        topAnchorY = y - ch;
+      } else if (b.slant || (w >= 10 && h >= 20 && archSeed === 2)) {
+        ctx.fillStyle = mainCol;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + w, y - 4);
+        ctx.lineTo(x + w, y);
+        ctx.closePath();
+        ctx.fill();
+        topAnchorY = y - 3;
       }
 
-      // Janelas visíveis em TODOS os horários (vidros reflexivos de dia, luzes ao entardecer e à noite)
-      if (isNight) {
-        for (let fy = y + 5; fy < horizonY - 4; fy += 7) {
-          for (let fx = x + 3; fx < x + w - 3; fx += 5) {
-            if ((fx * 7 + fy * 13) % 5 !== 0) {
-              const tint = ((fx + fy) % 7 === 0) ? '#38BDF8' : (((fx + fy) % 3 === 0) ? '#FEF08A' : '#FDE047');
-              ctx.fillStyle = tint;
-              ctx.fillRect(fx, fy, 2, 2.5);
-            } else {
-              ctx.fillStyle = 'rgba(30, 41, 59, 0.75)';
-              ctx.fillRect(fx, fy, 2, 2.5);
-            }
-          }
+      // Antena / Mastro no topo com baliza vermelha piscando
+      if (b.spire || (h >= 34 && archSeed === 4)) {
+        const sx = x + w * 0.5 - 0.5;
+        const sh = b.spire ? 12 : 8;
+        ctx.fillStyle = isNight ? '#475569' : '#94A3B8';
+        ctx.fillRect(sx, topAnchorY - sh, 1.2, sh);
+        if (archSeed === 4) {
+          ctx.fillRect(sx - 2, topAnchorY - sh * 0.55, 5, 0.9);
         }
-      } else if (isDusk) {
-        // Tarde: vidros visíveis + janelas começando a acender em tom âmbar e dourado
-        for (let fy = y + 5; fy < horizonY - 4; fy += 7) {
-          for (let fx = x + 3; fx < x + w - 3; fx += 5) {
-            if ((fx * 7 + fy * 13) % 3 === 0) {
-              ctx.fillStyle = '#FDE68A';
-            } else {
-              ctx.fillStyle = 'rgba(148, 163, 184, 0.45)';
-            }
-            ctx.fillRect(fx, fy, 2, 2.5);
+        const blink = (Math.sin(nowSec * 2.8 + i * 1.9) > 0);
+        ctx.fillStyle = (isNight || isDusk)
+          ? (blink ? '#EF4444' : '#7F1D1D')
+          : (blink ? '#DC2626' : '#991B1B');
+        ctx.fillRect(sx - 0.7, topAnchorY - sh - 1.5, 2.2, 1.6);
+      }
+
+      // Janelas em faixas de escritório ou grade residencial reativas ao horário
+      const isBand = (b.band || (archSeed >= 5 && w >= 11));
+      if (isBand) {
+        const rows = Math.max(2, Math.floor((h - 6) / 4.2));
+        for (let r = 0; r < rows; r++) {
+          const seed = (i * 11 + r * 7) % 9;
+          if (isNight) {
+            if (seed < 3) continue;
+            ctx.fillStyle = (seed % 2 === 0) ? '#38BDF8' : '#FEF08A';
+          } else if (isDusk) {
+            ctx.fillStyle = (seed < 4) ? '#334155' : '#FBBF24';
+          } else {
+            ctx.fillStyle = 'rgba(147, 197, 253, 0.78)';
           }
+          ctx.fillRect(x + 2, y + 3.5 + r * 4.2, Math.max(3, w - sideW - 3), 1.5);
         }
       } else {
-        // Dia: vidros azul-celeste bem visíveis refletindo o céu e a luz do sol
-        for (let fy = y + 5; fy < horizonY - 4; fy += 7) {
-          for (let fx = x + 3; fx < x + w - 3; fx += 5) {
-            ctx.fillStyle = ((fx + fy) % 4 === 0) ? 'rgba(186, 230, 253, 0.85)' : 'rgba(125, 211, 252, 0.65)';
-            ctx.fillRect(fx, fy, 2.2, 2.6);
+        for (let fy = y + 4; fy < horizonY - 4; fy += 5.5) {
+          for (let fx = x + 2.5; fx < x + w - sideW - 1.5; fx += 4.2) {
+            const seed = Math.floor(fx * 7 + fy * 13 + i * 5);
+            if (isNight) {
+              if (seed % 5 === 0) {
+                ctx.fillStyle = 'rgba(30, 41, 59, 0.70)';
+              } else {
+                ctx.fillStyle = (seed % 7 === 0) ? '#38BDF8' : ((seed % 3 === 0) ? '#FEF08A' : '#FDE047');
+              }
+            } else if (isDusk) {
+              ctx.fillStyle = (seed % 3 === 0) ? '#FDE68A' : 'rgba(148, 163, 184, 0.45)';
+            } else {
+              ctx.fillStyle = (seed % 4 === 0) ? 'rgba(186, 230, 253, 0.88)' : 'rgba(125, 211, 252, 0.65)';
+            }
+            ctx.fillRect(fx, fy, 1.8, 2.2);
           }
         }
       }
@@ -1755,6 +1795,13 @@ const MonumentArt = {
       const bob2 = Math.cos(nowSec * 1.5) * 0.7;
       this.drawSailboat(ctx, bx + 55, horizonY - 8 + bob1, 0.85, isNight, isDusk);
       this.drawSailboat(ctx, bx + 595, horizonY - 10 + bob2, 0.75, isNight, isDusk);
+      // Ondulações sutis na água costeira
+      ctx.fillStyle = isNight ? 'rgba(125, 211, 252, 0.16)' : 'rgba(224, 242, 254, 0.28)';
+      for (let w = 0; w < 8; w++) {
+        const wx = bx + ((w * 79 + nowSec * 12) % 620);
+        const wy = horizonY - 4 - (w % 3) * 3;
+        ctx.fillRect(wx, wy, 7 + (w % 3) * 3, 0.9);
+      }
       if (isNight || isDusk) {
         // Pontos de luz na orla
         ctx.fillStyle = isNight ? 'rgba(253, 224, 71, 0.65)' : 'rgba(254, 215, 170, 0.45)';
@@ -1767,6 +1814,12 @@ const MonumentArt = {
       this.drawRiverBoat(ctx, bx + 95, horizonY - 6 + bob, isNight, isDusk);
       this.drawPalm(ctx, bx + 28, horizonY - 14, 15, isNight, isDusk);
       this.drawPalm(ctx, bx + 610, horizonY - 14, 16, isNight, isDusk);
+      ctx.fillStyle = isNight ? 'rgba(125, 211, 252, 0.14)' : 'rgba(224, 242, 254, 0.22)';
+      for (let w = 0; w < 6; w++) {
+        const wx = bx + ((w * 97 + nowSec * 10) % 610);
+        const wy = horizonY - 3 - (w % 3) * 2.5;
+        ctx.fillRect(wx, wy, 6 + (w % 2) * 3, 0.8);
+      }
     } else if (trackId === 'curitiba' || trackId === 'porto_alegre' || trackId === 'serra') {
       this.drawAraucaria(ctx, bx + 32, horizonY, 20, isNight, isDusk);
       this.drawAraucaria(ctx, bx + 604, horizonY, 18, isNight, isDusk);
@@ -3359,6 +3412,74 @@ const MonumentArt = {
 
       // Preenchimento regional complementar (barcos na água, vegetação típica, luzes de orla)
       this.drawRegionalFill(ctx, bx, horizonY, trackId, isNight, isDusk, nowSec);
+    }
+
+    // Aviões distantes apenas nas principais metrópoles/capitais aéreas (não em todas)
+    const airTracks = new Set([
+      'brasil', 'noite', 'sao_paulo', 'rio_de_janeiro', 'brasilia',
+      'salvador', 'recife', 'belo_horizonte', 'porto_alegre', 'curitiba', 'manaus', 'fortaleza'
+    ]);
+    if (airTracks.has(trackId)) {
+      const seed = trackId.charCodeAt(0) + trackId.charCodeAt(trackId.length - 1);
+      const planeCycle = 26 + (seed % 7);
+      const planeT = (nowSec * 0.34 + seed * 1.3) % planeCycle;
+      const dir = (planeT < planeCycle * 0.5) ? 1 : -1;
+      const legProgress = (dir === 1) ? (planeT / (planeCycle * 0.5)) : ((planeT - planeCycle * 0.5) / (planeCycle * 0.5));
+      const px = (dir === 1)
+        ? (-30 + legProgress * (INTERNAL_WIDTH + 60))
+        : (INTERNAL_WIDTH + 30 - legProgress * (INTERNAL_WIDTH + 60));
+      const py = horizonY - (dir === 1 ? 52 : 58) - (seed % 8) - Math.sin(nowSec * 0.7) * 1.2;
+
+      if (!isNight) {
+        const trailGrad = ctx.createLinearGradient(px, py, px - dir * 28, py);
+        trailGrad.addColorStop(0, isDusk ? 'rgba(254, 215, 170, 0.25)' : 'rgba(255, 255, 255, 0.28)');
+        trailGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.strokeStyle = trailGrad;
+        ctx.lineWidth = 0.9;
+        ctx.beginPath();
+        ctx.moveTo(px - dir * 3, py);
+        ctx.lineTo(px - dir * 28, py);
+        ctx.stroke();
+      }
+      ctx.fillStyle = isNight ? '#475569' : (isDusk ? '#CBD5E1' : '#F8FAFC');
+      ctx.beginPath();
+      ctx.moveTo(px - dir * 4.2, py - 0.4);
+      ctx.lineTo(px + dir * 2.5, py - 0.7);
+      ctx.quadraticCurveTo(px + dir * 5.0, py, px + dir * 2.3, py + 0.7);
+      ctx.lineTo(px - dir * 4.2, py + 0.45);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(px - dir * 3.3, py - 0.4);
+      ctx.lineTo(px - dir * 4.7, py - 2.3);
+      ctx.lineTo(px - dir * 2.0, py - 0.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = isNight ? '#334155' : '#94A3B8';
+      ctx.beginPath();
+      ctx.moveTo(px + dir * 0.9, py);
+      ctx.lineTo(px - dir * 2.0, py - 2.1);
+      ctx.lineTo(px - dir * 0.4, py);
+      ctx.lineTo(px - dir * 1.9, py + 2.0);
+      ctx.closePath();
+      ctx.fill();
+      const strobe = Math.sin(nowSec * 4.2) > 0.45;
+      ctx.fillStyle = strobe ? '#FFFFFF' : '#EF4444';
+      ctx.fillRect(px - dir * 0.5 - 0.5, py - 0.7, 1.0, 1.0);
+    } else if (!isNight) {
+      // Nas pistas naturais/serra/interior durante o dia ou tarde: pequena revoada distante
+      const birdShift = ((nowSec * 12) % (INTERNAL_WIDTH + 80)) - 40;
+      ctx.strokeStyle = isDusk ? 'rgba(67, 20, 7, 0.55)' : 'rgba(15, 23, 42, 0.45)';
+      ctx.lineWidth = 0.8;
+      for (let b = 0; b < 4; b++) {
+        const bxB = birdShift - b * 9;
+        const byB = horizonY - 48 + Math.abs(b - 1.5) * 3 + Math.sin(nowSec * 3 + b) * 1.5;
+        ctx.beginPath();
+        ctx.moveTo(bxB - 2.2, byB - 1);
+        ctx.lineTo(bxB, byB);
+        ctx.lineTo(bxB + 2.2, byB - 1);
+        ctx.stroke();
+      }
     }
     ctx.restore();
   }

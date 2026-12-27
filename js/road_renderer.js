@@ -321,7 +321,6 @@
         ];
         const rBody = Math.max(0.65, p1.w * 0.018);
         const rHead = Math.max(0.45, p1.w * 0.011);
-        const fastCrowd = !!(typeof TRACK_DEFINITIONS !== 'undefined' && TRACK_DEFINITIONS[this.trackIndex] && TRACK_DEFINITIONS[this.trackIndex].isTestTrack);
         for (let t = 0; t < tiers.length; t++) {
           for (let sub = 0; sub < 2; sub++) {
             const seed = (segment.index * 17 + t * 7 + sub * 11);
@@ -331,56 +330,18 @@
             const skin = skinCols[(seed * 3 + t) % skinCols.length];
             const hair = hairCols[(seed * 5 + sub) % hairCols.length];
             const isWoman = ((seed + t) % 2 === 1);
-            if (fastCrowd) {
-              // Torcida nítida via fillRect (zero ctx.arc por espectador -> muito mais leve na CPU!)
-              ctx.fillStyle = shirt;
-              ctx.fillRect(cx - rBody, cy - rBody * 1.15, rBody * 2, rBody * 1.15);
-              if (isWoman && p1.w > 13) {
-                ctx.fillStyle = hair;
-                ctx.fillRect(cx - rHead * 1.15, cy - rBody * 1.95, rHead * 2.3, rBody * 1.1);
-              }
-              ctx.fillStyle = skin;
-              ctx.fillRect(cx - rHead, cy - rBody * 1.55 - rHead, rHead * 2, rHead * 2);
-              if (p1.w > 16) {
-                ctx.fillStyle = hair;
-                ctx.fillRect(cx - rHead, cy - rBody * 1.68 - rHead, rHead * 2, rHead * 0.9);
-              }
-              continue;
-            }
-            // Ombros/tronco arredondados
+            // Torcida nítida via fillRect em todas as pistas (zero ctx.arc por espectador -> muito mais leve na CPU!)
             ctx.fillStyle = shirt;
-            ctx.beginPath();
-            ctx.arc(cx, cy - rBody * 0.5, rBody, Math.PI, 0);
-            ctx.lineTo(cx + rBody, cy);
-            ctx.lineTo(cx - rBody, cy);
-            ctx.closePath();
-            ctx.fill();
-            // Cabelo longo atrás/dos lados para mulheres (desenhado antes do rosto)
+            ctx.fillRect(cx - rBody, cy - rBody * 1.15, rBody * 2, rBody * 1.15);
             if (isWoman && p1.w > 13) {
               ctx.fillStyle = hair;
-              ctx.beginPath();
-              ctx.arc(cx, cy - rBody * 1.50, rHead * 1.24, Math.PI * 0.85, Math.PI * 0.15);
-              ctx.lineTo(cx + rHead * 1.15, cy - rBody * 0.55);
-              ctx.lineTo(cx - rHead * 1.15, cy - rBody * 0.55);
-              ctx.closePath();
-              ctx.fill();
+              ctx.fillRect(cx - rHead * 1.15, cy - rBody * 1.95, rHead * 2.3, rBody * 1.1);
             }
-            // Cabeça circular com tom de pele variado
             ctx.fillStyle = skin;
-            ctx.beginPath();
-            ctx.arc(cx, cy - rBody * 1.55, rHead, 0, Math.PI * 2);
-            ctx.fill();
+            ctx.fillRect(cx - rHead, cy - rBody * 1.55 - rHead, rHead * 2, rHead * 2);
             if (p1.w > 16) {
               ctx.fillStyle = hair;
-              ctx.beginPath();
-              ctx.arc(cx, cy - rBody * 1.68, rHead * 0.98, Math.PI, 0);
-              ctx.fill();
-              if (isWoman && (seed % 3 === 0)) {
-                // Coque/rabo de cavalo no topo
-                ctx.beginPath();
-                ctx.arc(cx, cy - rBody * 2.15, rHead * 0.45, 0, Math.PI * 2);
-                ctx.fill();
-              }
+              ctx.fillRect(cx - rHead, cy - rBody * 1.68 - rHead, rHead * 2, rHead * 0.9);
             }
           }
         }
@@ -1196,7 +1157,7 @@
         const spotY = (segBottomY + topY) * 0.5;
         const rx = p1.w * 0.44;
         const ry = Math.max(2.5, (segBottomY - topY) * 2.8);
-        if (def && def.isTestTrack && typeof document !== 'undefined') {
+        if (typeof document !== 'undefined') {
           if (!this._lampGlowSprite) {
             const gc = document.createElement('canvas');
             gc.width = 64;
@@ -1661,13 +1622,8 @@
 
         if (isNight) {
           ctx.save();
-          if (!(def && def.isTestTrack)) {
-            ctx.shadowColor = '#FFEA00';
-            ctx.shadowBlur = Math.max(1.5, size * 0.35);
-          } else {
-            ctx.fillStyle = 'rgba(255, 234, 0, 0.28)';
-            ctx.fillRect(ix - 1, iy - 1, iw + 2, ih + 2);
-          }
+          ctx.fillStyle = 'rgba(255, 234, 0, 0.28)';
+          ctx.fillRect(ix - 1, iy - 1, iw + 2, ih + 2);
           ctx.fillStyle = '#FFD54F';
           ctx.fillRect(ix, iy, iw, ih);
 
