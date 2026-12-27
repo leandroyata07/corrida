@@ -3736,9 +3736,11 @@
       const targetCamDepth = (this.player && this.player.isNitro && this.state === 'RACING') ? (CAMERA_DEPTH * 0.90) : CAMERA_DEPTH;
       this.currentCameraDepth += (targetCamDepth - (this.currentCameraDepth || CAMERA_DEPTH)) * Math.min(1, dt * 6);
       if (this.greenLightsTimer > 0) this.greenLightsTimer -= dt;
-      if (this.state === 'RACING' && !this.finishingRace) {
+      if (this.state === 'RACING') {
         this.raceTimer += dt;
-        this.currentLapTime += dt;
+        if (!this.finishingRace) {
+          this.currentLapTime += dt;
+        }
       }
       if (this.lapBannerTimer > 0) this.lapBannerTimer -= dt;
 
