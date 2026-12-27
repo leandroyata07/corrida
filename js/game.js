@@ -880,6 +880,16 @@
 
     startNewChampionshipInSlot(slotNum) {
       this.activeSaveSlot = slotNum;
+      this.seasonStage = 0;
+      this.championshipPoints = new Array(TOTAL_RACERS).fill(0);
+      this.playerCredits = 0;
+      this.playerUpgrades = { engine: 0, tires: 0, turbo: 0 };
+      this.seasonGridOrder = [];
+      this.seasonBots = [];
+      this.lastRacePositions = [];
+      this.qualifiedGridPos = 0;
+      this.qualifiedLapTime = 0;
+      this.isQualifying = false;
       if (this.customChampionship) {
         if (!Array.isArray(this.customSchedule)) this.customSchedule = [];
         this.customCursorIndex = 0;
@@ -888,7 +898,6 @@
         return;
       }
       this.seasonSchedule = this.getChampionshipSchedule();
-      this.seasonStage = 0;
       this.trackIndex = this.seasonSchedule[0];
       this.loadTrack(this.trackIndex);
       this.colorIndex = MODEL_DEFAULT_COLOR[CAR_MODELS[this.selectedCarIndex].id] || 0;

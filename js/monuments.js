@@ -3428,44 +3428,44 @@ const MonumentArt = {
       const px = (dir === 1)
         ? (-30 + legProgress * (INTERNAL_WIDTH + 60))
         : (INTERNAL_WIDTH + 30 - legProgress * (INTERNAL_WIDTH + 60));
-      const py = horizonY - (dir === 1 ? 52 : 58) - (seed % 8) - Math.sin(nowSec * 0.7) * 1.2;
+      const py = horizonY - (dir === 1 ? 76 : 82) - (seed % 6) - Math.sin(nowSec * 0.7) * 1.2;
 
       if (!isNight) {
-        const trailGrad = ctx.createLinearGradient(px, py, px - dir * 28, py);
-        trailGrad.addColorStop(0, isDusk ? 'rgba(254, 215, 170, 0.25)' : 'rgba(255, 255, 255, 0.28)');
+        const trailGrad = ctx.createLinearGradient(px, py, px - dir * 34, py);
+        trailGrad.addColorStop(0, isDusk ? 'rgba(254, 215, 170, 0.28)' : 'rgba(255, 255, 255, 0.30)');
         trailGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
         ctx.strokeStyle = trailGrad;
-        ctx.lineWidth = 0.9;
+        ctx.lineWidth = 1.0;
         ctx.beginPath();
-        ctx.moveTo(px - dir * 3, py);
-        ctx.lineTo(px - dir * 28, py);
+        ctx.moveTo(px - dir * 4, py);
+        ctx.lineTo(px - dir * 34, py);
         ctx.stroke();
       }
       ctx.fillStyle = isNight ? '#475569' : (isDusk ? '#CBD5E1' : '#F8FAFC');
       ctx.beginPath();
-      ctx.moveTo(px - dir * 4.2, py - 0.4);
-      ctx.lineTo(px + dir * 2.5, py - 0.7);
-      ctx.quadraticCurveTo(px + dir * 5.0, py, px + dir * 2.3, py + 0.7);
-      ctx.lineTo(px - dir * 4.2, py + 0.45);
+      ctx.moveTo(px - dir * 5.4, py - 0.55);
+      ctx.lineTo(px + dir * 3.2, py - 0.9);
+      ctx.quadraticCurveTo(px + dir * 6.4, py, px + dir * 3.0, py + 0.9);
+      ctx.lineTo(px - dir * 5.4, py + 0.6);
       ctx.closePath();
       ctx.fill();
       ctx.beginPath();
-      ctx.moveTo(px - dir * 3.3, py - 0.4);
-      ctx.lineTo(px - dir * 4.7, py - 2.3);
-      ctx.lineTo(px - dir * 2.0, py - 0.5);
+      ctx.moveTo(px - dir * 4.2, py - 0.55);
+      ctx.lineTo(px - dir * 6.0, py - 2.9);
+      ctx.lineTo(px - dir * 2.5, py - 0.65);
       ctx.closePath();
       ctx.fill();
       ctx.fillStyle = isNight ? '#334155' : '#94A3B8';
       ctx.beginPath();
-      ctx.moveTo(px + dir * 0.9, py);
-      ctx.lineTo(px - dir * 2.0, py - 2.1);
-      ctx.lineTo(px - dir * 0.4, py);
-      ctx.lineTo(px - dir * 1.9, py + 2.0);
+      ctx.moveTo(px + dir * 1.2, py);
+      ctx.lineTo(px - dir * 2.6, py - 2.7);
+      ctx.lineTo(px - dir * 0.5, py);
+      ctx.lineTo(px - dir * 2.4, py + 2.5);
       ctx.closePath();
       ctx.fill();
       const strobe = Math.sin(nowSec * 4.2) > 0.45;
       ctx.fillStyle = strobe ? '#FFFFFF' : '#EF4444';
-      ctx.fillRect(px - dir * 0.5 - 0.5, py - 0.7, 1.0, 1.0);
+      ctx.fillRect(px - dir * 0.6 - 0.55, py - 0.8, 1.1, 1.1);
     } else if (!isNight) {
       // Nas pistas naturais/serra/interior durante o dia ou tarde: pequena revoada distante
       const birdShift = ((nowSec * 12) % (INTERNAL_WIDTH + 80)) - 40;
