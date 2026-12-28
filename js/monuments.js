@@ -3571,28 +3571,34 @@ const MonumentArt = {
       }
     }
 
-    // Balões coloridos distantes em pistas de serra/interior (dia e tarde)
+    // Balões de ar quente distantes em pistas de serra/interior (abaixo da rota dos aviões, movimento bem lento)
     if (!isNight && (trackId === 'serra' || trackId === 'goiania' || trackId === 'campo_grande' || trackId === 'brasil' || trackId === 'cuiaba')) {
       const bCols = ['#EF4444', '#FACC15', '#38BDF8'];
+      const bAccs = ['#FEF08A', '#FFFFFF', '#BAE6FD'];
       const bSpan = INTERNAL_WIDTH + 120;
       for (let bi = 0; bi < 3; bi++) {
-        const bxBal = (((bi * 145 + nowSec * (4.2 + bi * 0.9) - curveShift * 0.14) % bSpan) + bSpan) % bSpan - 40;
-        const byBal = horizonY - (56 + bi * 11) + Math.sin(nowSec * 0.9 + bi * 2.1) * 2.5;
+        const bxBal = (((bi * 145 + nowSec * (0.42 + bi * 0.12) - curveShift * 0.14) % bSpan) + bSpan) % bSpan - 40;
+        const byBal = horizonY - (38 + bi * 6) + Math.sin(nowSec * 0.22 + bi * 2.1) * 1.1;
+        // Envelope em formato de gota (balão de ar quente real)
         ctx.fillStyle = bCols[bi];
         ctx.beginPath();
-        ctx.arc(bxBal, byBal, 3.2, 0, Math.PI * 2);
+        ctx.arc(bxBal, byBal - 0.6, 3.0, Math.PI, 0, false);
+        ctx.lineTo(bxBal + 1.4, byBal + 2.6);
+        ctx.lineTo(bxBal - 1.4, byBal + 2.6);
+        ctx.closePath();
         ctx.fill();
-        ctx.fillStyle = '#FFFFFF';
-        ctx.fillRect(bxBal - 1.0, byBal - 2.2, 2.0, 2.2);
+        ctx.fillStyle = bAccs[bi];
+        ctx.fillRect(bxBal - 0.8, byBal - 3.3, 1.6, 4.6);
+        // Cesto e cabos
         ctx.fillStyle = '#78350F';
-        ctx.fillRect(bxBal - 1.1, byBal + 4.2, 2.2, 1.5);
+        ctx.fillRect(bxBal - 1.0, byBal + 4.1, 2.0, 1.4);
         ctx.strokeStyle = 'rgba(120, 53, 15, 0.7)';
         ctx.lineWidth = 0.5;
         ctx.beginPath();
-        ctx.moveTo(bxBal - 1.6, byBal + 2.4);
-        ctx.lineTo(bxBal - 0.8, byBal + 4.2);
-        ctx.moveTo(bxBal + 1.6, byBal + 2.4);
-        ctx.lineTo(bxBal + 0.8, byBal + 4.2);
+        ctx.moveTo(bxBal - 1.2, byBal + 2.6);
+        ctx.lineTo(bxBal - 0.7, byBal + 4.1);
+        ctx.moveTo(bxBal + 1.2, byBal + 2.6);
+        ctx.lineTo(bxBal + 0.7, byBal + 4.1);
         ctx.stroke();
       }
     }
