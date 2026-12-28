@@ -123,7 +123,7 @@
       const camZ = isAttract ? this.menuCameraZ : (this.player ? this.wrapZ(this.player.z - PLAYER_Z_OFFSET) : 0);
       const baseSeg = this.findSegment(camZ);
       const curveShift = baseSeg.curve * 2.0;
-      const horizonY = INTERNAL_HEIGHT / 2;
+      const horizonY = (typeof this.getHorizonY === 'function') ? this.getHorizonY(def) : (INTERNAL_HEIGHT / 2);
       const scroll = this.skyScroll;
 
       if (def && def.id === 'teste') {

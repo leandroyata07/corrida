@@ -346,6 +346,7 @@
       this.lastLapTime = 0;
 
       this.cameraRoll = 0;
+      this.horizonPitchOffset = 0;
       this.shake = 0;
       this.smoothCurveScreenX = 0;
       this.smoothRoadY = INTERNAL_HEIGHT - 12;
@@ -1603,6 +1604,15 @@
     findSegment(z) {
       const segIndex = Math.floor(z / SEGMENT_LENGTH) % this.track.segments.length;
       return this.track.segments[(segIndex + this.track.segments.length) % this.track.segments.length];
+    }
+
+    getHorizonY(def) {
+      const trackDef = def || TRACK_DEFINITIONS[this.trackIndex];
+      const isRaceView = (this.state === 'RACING' || this.state === 'COUNTDOWN' || this.state === 'PAUSED' || this.state === 'RESUME_COUNTDOWN');
+      if (isRaceView && trackDef && trackDef.id === 'teste') {
+        return (INTERNAL_HEIGHT / 2) + (this.horizonPitchOffset || 0);
+      }
+      return INTERNAL_HEIGHT / 2;
     }
 
     project(p, cameraX, cameraY, cameraZ) {
@@ -4194,6 +4204,18 @@
       const targetRoll = (-playerSeg.curve * 0.012) + (p.steerAngle * 0.016) * (p.speed / 200);
       this.cameraRoll += (targetRoll - this.cameraRoll) * 7.5 * dt;
 
+      // Horizonte dinâmico por inclinação da pista (protótipo na Pista Teste)
+      const activeDef = TRACK_DEFINITIONS[this.trackIndex];
+      if (activeDef && activeDef.id === 'teste' && !this.finishingRace) {
+        const segBack = this.findSegment(this.wrapZ(p.z - 2 * SEGMENT_LENGTH));
+        const segAhead = this.findSegment(this.wrapZ(p.z + 6 * SEGMENT_LENGTH));
+        const slope = (segAhead.p2.world.y - segBack.p1.world.y) / (9 * SEGMENT_LENGTH);
+        const targetPitchOffset = Math.max(-32, Math.min(48, slope * 175));
+        this.horizonPitchOffset += (targetPitchOffset - this.horizonPitchOffset) * Math.min(1, 5.0 * dt);
+      } else {
+        this.horizonPitchOffset = 0;
+      }
+
       // Fumaça sutil de frenagem forte
       if (this.state === 'RACING' && p.isBraking && p.speed > 130 && !isPowerBraking && Math.random() < 0.45) {
         this.particlePool.spawn(
@@ -5385,9 +5407,11 @@
 
       this.renderSky(ctx, def);
 
+      const horizonY = this.getHorizonY(def);
+
       // Fundo base de terreno de acordo com o clima/horário ativo (verde em dia, branco em neve, etc.)
       ctx.fillStyle = (this.segColDark && this.segColDark.grass) ? this.segColDark.grass : def.colors.grassDark;
-      ctx.fillRect(-20, INTERNAL_HEIGHT / 2, INTERNAL_WIDTH + 40, INTERNAL_HEIGHT / 2 + 20);
+      ctx.fillRect(-20, horizonY, INTERNAL_WIDTH + 40, INTERNAL_HEIGHT - horizonY + 20);
 
       this.renderRoad(ctx, def);
 
@@ -5404,8 +5428,11 @@
         this._hazeGradCache = hazeGrad;
         this._hazeGradKey = hazeKey;
       }
+      ctx.save();
+      ctx.translate(0, horizonY - INTERNAL_HEIGHT / 2);
       ctx.fillStyle = this._hazeGradCache;
       ctx.fillRect(-20, INTERNAL_HEIGHT / 2 - 4, INTERNAL_WIDTH + 40, 14);
+      ctx.restore();
 
       // Carro do Jogador projetado exatamente no mesmo espaço 3D da pista e dos rivais
       if (this.state === 'RACING' || this.state === 'COUNTDOWN' || this.state === 'PAUSED' || this.state === 'RESUME_COUNTDOWN') {
