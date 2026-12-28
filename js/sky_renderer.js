@@ -144,6 +144,40 @@
       }
     }
 
+    _drawNaturalCloud(ctx, x, y, w, h, topCol, shadeCol, variant = 0) {
+      // Nuvem assimétrica com base plana (linha de condensação) e sombra suave na base
+      const lobes = variant % 3 === 0
+        ? [[-0.32, 0.22, 0.22], [-0.10, 0.48, 0.38], [0.16, 0.34, 0.28], [0.36, 0.18, 0.18]]
+        : (variant % 3 === 1
+          ? [[-0.36, 0.18, 0.18], [-0.14, 0.36, 0.28], [0.08, 0.50, 0.40], [0.30, 0.26, 0.22]]
+          : [[-0.28, 0.24, 0.24], [-0.04, 0.42, 0.34], [0.22, 0.38, 0.30], [0.38, 0.16, 0.16]]);
+
+      ctx.save();
+      // Sombra inferior da base plana
+      ctx.fillStyle = shadeCol;
+      ctx.beginPath();
+      ctx.moveTo(x - w * 0.48, y);
+      ctx.lineTo(x + w * 0.48, y);
+      ctx.quadraticCurveTo(x + w * 0.50, y - h * 0.22, x + w * 0.34, y - h * 0.28);
+      ctx.lineTo(x - w * 0.34, y - h * 0.28);
+      ctx.quadraticCurveTo(x - w * 0.50, y - h * 0.22, x - w * 0.48, y);
+      ctx.closePath();
+      ctx.fill();
+
+      // Topo iluminado com múltiplos lóbulos assimétricos
+      ctx.fillStyle = topCol;
+      ctx.beginPath();
+      ctx.moveTo(x - w * 0.46, y - h * 0.10);
+      for (let i = 0; i < lobes.length; i++) {
+        const [ox, oy, r] = lobes[i];
+        ctx.ellipse(x + w * ox, y - h * oy, w * r * 0.72, h * r * 1.15, 0, Math.PI, 0);
+      }
+      ctx.lineTo(x + w * 0.46, y - h * 0.10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
     renderSkyTeste(ctx, def, scroll, curveShift, horizonY, E, S) {
       const css = E.css;
       const nowSec = performance.now() * 0.002;
@@ -155,31 +189,128 @@
       const seaH = 11;
       const seaTop = horizonY - seaH;
 
-      // 1. Montanhas distantes em 2 camadas suaves
+      // 0. Nuvens cirros altas + cúmulos assimétricos de base plana (em paralaxe lenta)
+      const cSpan = 560;
+      const cShift = ((scroll * 0.04 + curveShift * 0.10) % cSpan + cSpan) % cSpan;
+      const cloudTop = isNight ? 'rgba(30, 41, 59, 0.65)' : (isDusk ? '#FDBA74' : '#FFFFFF');
+      const cloudShade = isNight ? 'rgba(15, 23, 42, 0.75)' : (isDusk ? '#9D4E6D' : '#B8D4EE');
+      const cirrusCol = isNight ? 'rgba(148, 163, 184, 0.12)' : (isDusk ? 'rgba(254, 215, 170, 0.24)' : 'rgba(255, 255, 255, 0.34)');
+
+      for (let tile = -1; tile <= 1; tile++) {
+        const cx0 = tile * cSpan - cShift;
+        if (cx0 + cSpan < -40 || cx0 > INTERNAL_WIDTH + 40) continue;
+        // Cirros altos e finos
+        ctx.fillStyle = cirrusCol;
+        ctx.fillRect(cx0 + 30, 14, 72, 1.5);
+        ctx.fillRect(cx0 + 48, 16.5, 44, 1.0);
+        ctx.fillRect(cx0 + 290, 11, 86, 1.4);
+        ctx.fillRect(cx0 + 315, 13.5, 52, 1.0);
+        // Cúmulos assimétricos de base plana
+        this._drawNaturalCloud(ctx, cx0 + 95,  38, 66, 20, cloudTop, cloudShade, 0);
+        this._drawNaturalCloud(ctx, cx0 + 245, 46, 54, 16, cloudTop, cloudShade, 1);
+        this._drawNaturalCloud(ctx, cx0 + 395, 34, 74, 22, cloudTop, cloudShade, 2);
+        this._drawNaturalCloud(ctx, cx0 + 510, 49, 48, 14, cloudTop, cloudShade, 1);
+      }
+
+      // 1A. Cordilheira distante azulada/desbotada pela distância (Plano 1)
+      const farSpan = 480;
+      const farMtnShift = ((scroll * 0.06 + curveShift * 0.13) % farSpan + farSpan) % farSpan;
+      const farCol = isNight ? '#0F1B33' : (isDusk ? '#6B3452' : '#5B88B8');
+      ctx.fillStyle = farCol;
+      for (let tile = -1; tile <= 1; tile++) {
+        const fx = tile * farSpan - farMtnShift;
+        if (fx + farSpan < -20 || fx > INTERNAL_WIDTH + 20) continue;
+        ctx.beginPath();
+        ctx.moveTo(fx, seaTop);
+        ctx.lineTo(fx + 55, seaTop - 24);
+        ctx.lineTo(fx + 105, seaTop - 32);
+        ctx.lineTo(fx + 155, seaTop - 21);
+        ctx.lineTo(fx + 215, seaTop - 37);
+        ctx.lineTo(fx + 275, seaTop - 26);
+        ctx.lineTo(fx + 335, seaTop - 34);
+        ctx.lineTo(fx + 405, seaTop - 22);
+        ctx.lineTo(fx + 480, seaTop);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // 1B. Serra média com vertente iluminada (esq) e sombreada (dir) para volume 3D (Plano 2)
+      const midSpan = 420;
+      const midShift = ((scroll * 0.10 + curveShift * 0.18) % midSpan + midSpan) % midSpan;
+      const ridgeLit = isNight ? '#162542' : (isDusk ? '#854454' : '#3C7A68');
+      const ridgeShade = isNight ? '#0C1629' : (isDusk ? '#4A2238' : '#26534C');
+      const peaks = [
+        [0, 0], [52, 26], [108, 15], [168, 30], [232, 14], [295, 25], [358, 12], [420, 0]
+      ];
+      for (let tile = -1; tile <= 1; tile++) {
+        const mx = tile * midSpan - midShift;
+        if (mx + midSpan < -20 || mx > INTERNAL_WIDTH + 20) continue;
+        // Corpo sombreado base
+        ctx.fillStyle = ridgeShade;
+        ctx.beginPath();
+        ctx.moveTo(mx, seaTop);
+        for (let p = 0; p < peaks.length; p++) {
+          ctx.lineTo(mx + peaks[p][0], seaTop - peaks[p][1]);
+        }
+        ctx.closePath();
+        ctx.fill();
+        // Faces iluminadas voltadas para a luz
+        ctx.fillStyle = ridgeLit;
+        for (let p = 1; p < peaks.length - 1; p += 2) {
+          const [px0, py0] = peaks[p - 1];
+          const [px1, py1] = peaks[p];
+          const [px2, py2] = peaks[p + 1];
+          ctx.beginPath();
+          ctx.moveTo(mx + px0, seaTop - py0);
+          ctx.lineTo(mx + px1, seaTop - py1);
+          ctx.lineTo(mx + (px1 + px2) * 0.48, seaTop);
+          ctx.lineTo(mx + px0, seaTop);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+
+      // 1C. Colinas próximas suaves + névoa atmosférica separando as montanhas da cidade (Plano 3)
       const mtnShift = scroll * 0.14 + curveShift * 0.22;
-      ctx.fillStyle = css.mountainColor || '#1A5930';
+      ctx.fillStyle = css.mountainFront || (isNight ? '#0B2218' : (isDusk ? '#3B2822' : '#257B40'));
       ctx.beginPath();
       ctx.moveTo(-20, seaTop);
-      for (let x = -20; x <= INTERNAL_WIDTH + 40; x += 28) {
-        const wx = x + mtnShift;
-        const h = 10 + Math.abs(Math.sin(wx * 0.012)) * 11 + Math.abs(Math.cos(wx * 0.027)) * 6;
+      for (let x = -20; x <= INTERNAL_WIDTH + 40; x += 22) {
+        const wx = x + mtnShift * 1.12 + 90;
+        const h = 5 + Math.abs(Math.sin(wx * 0.017)) * 7 + Math.abs(Math.cos(wx * 0.033)) * 3.5;
         ctx.lineTo(x, seaTop - h);
       }
       ctx.lineTo(INTERNAL_WIDTH + 40, seaTop);
       ctx.closePath();
       ctx.fill();
 
-      ctx.fillStyle = css.mountainFront || '#257B40';
-      ctx.beginPath();
-      ctx.moveTo(-20, seaTop);
-      for (let x = -20; x <= INTERNAL_WIDTH + 40; x += 24) {
-        const wx = x + mtnShift * 1.18 + 90;
-        const h = 5 + Math.abs(Math.sin(wx * 0.018)) * 7 + Math.abs(Math.cos(wx * 0.035)) * 4;
-        ctx.lineTo(x, seaTop - h);
+      // Névoa atmosférica sutil na base das montanhas (separa fundo distante da cidade)
+      const mistGrad = ctx.createLinearGradient(0, seaTop - 16, 0, seaTop);
+      mistGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
+      mistGrad.addColorStop(1, isNight ? 'rgba(15, 30, 58, 0.42)' : (isDusk ? 'rgba(251, 146, 60, 0.26)' : 'rgba(191, 226, 255, 0.38)'));
+      ctx.fillStyle = mistGrad;
+      ctx.fillRect(-10, seaTop - 16, INTERNAL_WIDTH + 20, 16);
+
+      // 2A. Fileira de prédios em segundo plano (opacos em tom suave distante com janelas discretas)
+      const bgCitySpan = 720;
+      const bgCityShift = ((scroll * 0.18 + curveShift * 0.28) % bgCitySpan + bgCitySpan) % bgCitySpan;
+      const bgCol = isNight ? '#131D33' : (isDusk ? '#4A2B3F' : '#587594');
+      const bgWin = isNight ? 'rgba(253, 224, 71, 0.28)' : (isDusk ? 'rgba(251, 191, 36, 0.32)' : 'rgba(219, 234, 254, 0.36)');
+      for (let rep = -1; rep <= 1; rep++) {
+        for (let i = 0; i < 16; i++) {
+          const bx = rep * bgCitySpan + i * 44 + 8 - bgCityShift;
+          if (bx + 18 < -10 || bx > INTERNAL_WIDTH + 10) continue;
+          const bw = 11 + (i % 4) * 3;
+          const bh = 12 + ((i * 7) % 15);
+          const by = seaTop - bh;
+          ctx.fillStyle = bgCol;
+          ctx.fillRect(bx, by, bw, bh);
+          ctx.fillStyle = bgWin;
+          for (let wy = by + 2.5; wy < seaTop - 3; wy += 3.5) {
+            ctx.fillRect(bx + 2, wy, Math.max(3, bw - 4), 1);
+          }
+        }
       }
-      ctx.lineTo(INTERNAL_WIDTH + 40, seaTop);
-      ctx.closePath();
-      ctx.fill();
 
       // 2. Skyline distante de prédios na frente das montanhas (com arquitetura variada, torres e janelas reativas)
       const citySpan = 720;

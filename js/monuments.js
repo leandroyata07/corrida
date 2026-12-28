@@ -1795,6 +1795,15 @@ const MonumentArt = {
       const bob2 = Math.cos(nowSec * 1.5) * 0.7;
       this.drawSailboat(ctx, bx + 55, horizonY - 8 + bob1, 0.85, isNight, isDusk);
       this.drawSailboat(ctx, bx + 595, horizonY - 10 + bob2, 0.75, isNight, isDusk);
+      // Reflexos sutis e ondulados dos prédios e luzes da orla na água
+      for (let rx = 24; rx < 616; rx += 22) {
+        const wob = Math.sin(nowSec * 2.1 + rx * 0.13) * 1.2;
+        const rh = 5 + (rx % 5);
+        ctx.fillStyle = isNight
+          ? ((rx % 44 === 24) ? 'rgba(253, 224, 71, 0.24)' : 'rgba(56, 189, 248, 0.18)')
+          : (isDusk ? 'rgba(251, 146, 60, 0.22)' : 'rgba(15, 23, 42, 0.14)');
+        ctx.fillRect(bx + rx + wob, horizonY - 14, 4, rh);
+      }
       // Ondulações sutis na água costeira
       ctx.fillStyle = isNight ? 'rgba(125, 211, 252, 0.16)' : 'rgba(224, 242, 254, 0.28)';
       for (let w = 0; w < 8; w++) {
@@ -1814,6 +1823,12 @@ const MonumentArt = {
       this.drawRiverBoat(ctx, bx + 95, horizonY - 6 + bob, isNight, isDusk);
       this.drawPalm(ctx, bx + 28, horizonY - 14, 15, isNight, isDusk);
       this.drawPalm(ctx, bx + 610, horizonY - 14, 16, isNight, isDusk);
+      // Reflexos suaves na água do rio
+      for (let rx = 40; rx < 600; rx += 28) {
+        const wob = Math.sin(nowSec * 1.9 + rx * 0.11) * 1.0;
+        ctx.fillStyle = isNight ? 'rgba(253, 224, 71, 0.18)' : (isDusk ? 'rgba(251, 146, 60, 0.18)' : 'rgba(15, 23, 42, 0.12)');
+        ctx.fillRect(bx + rx + wob, horizonY - 13, 3.5, 5 + (rx % 4));
+      }
       ctx.fillStyle = isNight ? 'rgba(125, 211, 252, 0.14)' : 'rgba(224, 242, 254, 0.22)';
       for (let w = 0; w < 6; w++) {
         const wx = bx + ((w * 97 + nowSec * 10) % 610);
@@ -2039,29 +2054,36 @@ const MonumentArt = {
     }
   },
 
-  drawArcadeCloud(ctx, x, y, w, h, topCol, botCol) {
-    // Nuvem fofa com silhueta unificada (sem barra reta nem sobreposição de transparência)
-    const grad = ctx.createLinearGradient(x, y - h * 0.95, x, y + h * 0.15);
-    grad.addColorStop(0, topCol);
-    grad.addColorStop(0.62, topCol);
-    grad.addColorStop(1, botCol);
+  drawArcadeCloud(ctx, x, y, w, h, topCol, botCol, variant = 0) {
+    // Nuvem natural assimétrica com base plana (linha de condensação) e sombra suave na base
+    const lobes = variant % 3 === 0
+      ? [[-0.32, 0.22, 0.22], [-0.10, 0.48, 0.38], [0.16, 0.34, 0.28], [0.36, 0.18, 0.18]]
+      : (variant % 3 === 1
+        ? [[-0.36, 0.18, 0.18], [-0.14, 0.36, 0.28], [0.08, 0.50, 0.40], [0.30, 0.26, 0.22]]
+        : [[-0.28, 0.24, 0.24], [-0.04, 0.42, 0.34], [0.22, 0.38, 0.30], [0.38, 0.16, 0.16]]);
 
-    const puffs = [
-      [x,            y - h * 0.16, w * 0.44, h * 0.24],
-      [x - w * 0.30, y - h * 0.24, w * 0.20, h * 0.26],
-      [x - w * 0.10, y - h * 0.46, w * 0.24, h * 0.40],
-      [x + w * 0.14, y - h * 0.36, w * 0.22, h * 0.32],
-      [x + w * 0.33, y - h * 0.20, w * 0.16, h * 0.20]
-    ];
-
-    ctx.fillStyle = grad;
+    ctx.save();
+    ctx.fillStyle = botCol;
     ctx.beginPath();
-    for (let i = 0; i < puffs.length; i++) {
-      const [px, py, rx, ry] = puffs[i];
-      ctx.moveTo(px + rx, py);
-      ctx.ellipse(px, py, rx, ry, 0, 0, Math.PI * 2);
-    }
+    ctx.moveTo(x - w * 0.48, y);
+    ctx.lineTo(x + w * 0.48, y);
+    ctx.quadraticCurveTo(x + w * 0.50, y - h * 0.22, x + w * 0.34, y - h * 0.28);
+    ctx.lineTo(x - w * 0.34, y - h * 0.28);
+    ctx.quadraticCurveTo(x - w * 0.50, y - h * 0.22, x - w * 0.48, y);
+    ctx.closePath();
     ctx.fill();
+
+    ctx.fillStyle = topCol;
+    ctx.beginPath();
+    ctx.moveTo(x - w * 0.46, y - h * 0.10);
+    for (let i = 0; i < lobes.length; i++) {
+      const [ox, oy, r] = lobes[i];
+      ctx.ellipse(x + w * ox, y - h * oy, w * r * 0.72, h * r * 1.15, 0, Math.PI, 0);
+    }
+    ctx.lineTo(x + w * 0.46, y - h * 0.10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
   },
 
   /**
@@ -2080,67 +2102,132 @@ const MonumentArt = {
     // =========================================================================
     // CAMADAS GLOBAIS DE PARALAXE DO ÚLTIMO FUNDO (OPACAS PARA OCLUSÃO DO SOL/LUA)
     // =========================================================================
-    // Camada 0 (0.04x): Nuvens cúmulus estilizadas em camadas
+    // Camada 0 (0.04x): Cirros altos e nuvens cúmulos assimétricas de base plana
     const cloudShift = ((scroll * 0.04 + curveShift * 0.12) % PW + PW) % PW;
     const cloudTop = (E && E.css && E.css.cloudTop)
       ? E.css.cloudTop
       : (isNight ? '#1B2742' : (isDusk ? '#732648' : '#FFFFFF'));
     const cloudBot = (E && E.css && E.css.cloudBot)
       ? E.css.cloudBot
-      : (isNight ? '#0E1630' : (isDusk ? '#FFA260' : '#D0E5FF'));
+      : (isNight ? '#0E1630' : (isDusk ? '#FFA260' : '#B8D4EE'));
+    const cirrusCol = isNight ? 'rgba(148, 163, 184, 0.12)' : (isDusk ? 'rgba(254, 215, 170, 0.22)' : 'rgba(255, 255, 255, 0.32)');
     for (let tile = -1; tile <= 1; tile++) {
       const cx0 = tile * PW - cloudShift;
       if (cx0 + PW < -40 || cx0 > INTERNAL_WIDTH + 40) continue;
-      this.drawArcadeCloud(ctx, cx0 + 90, 28, 68, 18, cloudTop, cloudBot);
-      this.drawArcadeCloud(ctx, cx0 + 270, 38, 84, 22, cloudTop, cloudBot);
-      this.drawArcadeCloud(ctx, cx0 + 455, 24, 62, 16, cloudTop, cloudBot);
-      this.drawArcadeCloud(ctx, cx0 + 575, 42, 54, 14, cloudTop, cloudBot);
+      ctx.fillStyle = cirrusCol;
+      ctx.fillRect(cx0 + 42, 13, 76, 1.4);
+      ctx.fillRect(cx0 + 62, 15.5, 44, 1.0);
+      ctx.fillRect(cx0 + 340, 11, 88, 1.4);
+      ctx.fillRect(cx0 + 365, 13.5, 50, 1.0);
+      this.drawArcadeCloud(ctx, cx0 + 95,  36, 68, 19, cloudTop, cloudBot, 0);
+      this.drawArcadeCloud(ctx, cx0 + 265, 44, 78, 21, cloudTop, cloudBot, 1);
+      this.drawArcadeCloud(ctx, cx0 + 445, 32, 64, 17, cloudTop, cloudBot, 2);
+      this.drawArcadeCloud(ctx, cx0 + 575, 46, 54, 14, cloudTop, cloudBot, 1);
     }
 
-    // Camada 1 (0.07x): Cordilheira distante SÓLIDA (esconde o Sol e a Lua quando passam atrás!)
+    // Camada 1 (0.07x): Cordilheira distante SÓLIDA em tom atmosférico regional (altura distante estilo Pista Teste)
     const mtnShift = ((scroll * 0.07 + curveShift * 0.18) % PW + PW) % PW;
     ctx.fillStyle = (E && E.css && E.css.mountainColor)
       ? E.css.mountainColor
-      : (isNight ? '#0B1328' : (isDusk ? '#582436' : '#35627A'));
+      : (isNight ? '#0B1328' : (isDusk ? '#582436' : '#4C79A3'));
     for (let tile = -1; tile <= 1; tile++) {
       const mx = tile * PW - mtnShift;
       if (mx + PW < -40 || mx > INTERNAL_WIDTH + 40) continue;
       ctx.beginPath();
       ctx.moveTo(mx, horizonY);
-      ctx.lineTo(mx + 65, horizonY - 38);
-      ctx.lineTo(mx + 140, horizonY - 58);
-      ctx.lineTo(mx + 225, horizonY - 32);
-      ctx.lineTo(mx + 310, horizonY - 64);
-      ctx.lineTo(mx + 410, horizonY - 40);
-      ctx.lineTo(mx + 505, horizonY - 54);
-      ctx.lineTo(mx + 580, horizonY - 30);
+      ctx.lineTo(mx + 60, horizonY - 26);
+      ctx.lineTo(mx + 125, horizonY - 38);
+      ctx.lineTo(mx + 195, horizonY - 25);
+      ctx.lineTo(mx + 265, horizonY - 41);
+      ctx.lineTo(mx + 340, horizonY - 28);
+      ctx.lineTo(mx + 415, horizonY - 37);
+      ctx.lineTo(mx + 495, horizonY - 24);
+      ctx.lineTo(mx + 565, horizonY - 34);
       ctx.lineTo(mx + 640, horizonY);
       ctx.closePath();
       ctx.fill();
     }
 
-    // Camada 2 (0.11x): Pré-silhueta média SÓLIDA para profundidade entre a serra e os monumentos
+    // Camada 2 (0.11x): Serra média com vertentes iluminadas e sombreadas (volume 3D em escala distante)
     const midShift = ((scroll * 0.11 + curveShift * 0.24) % PW + PW) % PW;
-    ctx.fillStyle = (E && E.css && E.css.mountainFront)
+    const midBaseCol = (E && E.css && E.css.mountainFront)
       ? E.css.mountainFront
-      : (isNight ? '#121C34' : (isDusk ? '#421C26' : '#2A4E48'));
+      : (isNight ? '#121C34' : (isDusk ? '#421C26' : '#2E6354'));
+    const midPeaks = [
+      [0, 9], [58, 24], [118, 15], [185, 27], [248, 14], [318, 25], [385, 14], [452, 26], [520, 14], [582, 22], [640, 9]
+    ];
     for (let tile = -1; tile <= 1; tile++) {
       const ux = tile * PW - midShift;
       if (ux + PW < -40 || ux > INTERNAL_WIDTH + 40) continue;
+      ctx.fillStyle = midBaseCol;
       ctx.beginPath();
       ctx.moveTo(ux, horizonY);
-      for (let x = 0; x <= PW; x += 32) {
-        const h = 16 + Math.abs(Math.sin((x + 17) * 0.032)) * 20;
-        ctx.lineTo(ux + x, horizonY - h);
+      for (let p = 0; p < midPeaks.length; p++) {
+        ctx.lineTo(ux + midPeaks[p][0], horizonY - midPeaks[p][1]);
       }
       ctx.lineTo(ux + PW, horizonY);
       ctx.closePath();
       ctx.fill();
+
+      // Face iluminada (esq) e sombra suave (dir) adaptadas à cor de cada estado
+      ctx.fillStyle = isNight ? 'rgba(148, 163, 184, 0.08)' : (isDusk ? 'rgba(254, 215, 170, 0.12)' : 'rgba(255, 255, 255, 0.10)');
+      for (let p = 1; p < midPeaks.length - 1; p += 2) {
+        const [px0, py0] = midPeaks[p - 1];
+        const [px1, py1] = midPeaks[p];
+        const [px2] = midPeaks[p + 1];
+        ctx.beginPath();
+        ctx.moveTo(ux + px0, horizonY - py0);
+        ctx.lineTo(ux + px1, horizonY - py1);
+        ctx.lineTo(ux + (px1 + px2) * 0.48, horizonY);
+        ctx.lineTo(ux + px0, horizonY);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.fillStyle = isNight ? 'rgba(2, 6, 23, 0.35)' : 'rgba(10, 18, 30, 0.20)';
+      for (let p = 1; p < midPeaks.length - 1; p += 2) {
+        const [px1, py1] = midPeaks[p];
+        const [px2, py2] = midPeaks[p + 1];
+        ctx.beginPath();
+        ctx.moveTo(ux + px1, horizonY - py1);
+        ctx.lineTo(ux + px2, horizonY - py2);
+        ctx.lineTo(ux + px2, horizonY);
+        ctx.lineTo(ux + (px1 + px2) * 0.48, horizonY);
+        ctx.closePath();
+        ctx.fill();
+      }
     }
 
-    for (let tile = -1; tile <= 1; tile++) {
+    // Névoa atmosférica suave na base da serra para separar os planos distantes da cidade/monumentos
+    const mistGrad = ctx.createLinearGradient(0, horizonY - 20, 0, horizonY);
+    mistGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
+    mistGrad.addColorStop(1, isNight ? 'rgba(15, 30, 58, 0.40)' : (isDusk ? 'rgba(251, 146, 60, 0.24)' : 'rgba(191, 226, 255, 0.34)'));
+    ctx.fillStyle = mistGrad;
+    ctx.fillRect(-10, horizonY - 20, INTERNAL_WIDTH + 20, 20);
+
+    // Neblina / nuvens baixas passando nos picos das pistas de serra
+    if (trackId === 'serra' || trackId === 'curitiba' || trackId === 'belo_horizonte' || trackId === 'porto_alegre') {
+      const fogDrift = ((nowSec * 6 + scroll * 0.08 + curveShift * 0.18) % 320 + 320) % 320;
+      ctx.fillStyle = isNight ? 'rgba(148, 163, 184, 0.12)' : (isDusk ? 'rgba(254, 215, 170, 0.18)' : 'rgba(241, 245, 249, 0.26)');
+      for (let f = -1; f <= 2; f++) {
+        const fx = f * 320 - fogDrift;
+        ctx.fillRect(fx + 20, horizonY - 24, 68, 2.2);
+        ctx.fillRect(fx + 145, horizonY - 19, 84, 2.0);
+        ctx.fillRect(fx + 250, horizonY - 26, 56, 1.8);
+      }
+    }
+
+    // Escala uniforme de distância (72% ancorada no horizonte) igualando a amplitude visual da PISTA TESTE
+    const skyScale = 0.72;
+    const visW = INTERNAL_WIDTH / skyScale;
+    const origHorizonY = horizonY;
+    ctx.save();
+    ctx.translate(0, origHorizonY);
+    ctx.scale(skyScale, skyScale);
+    horizonY = 0;
+
+    for (let tile = -1; tile <= 2; tile++) {
       const bx = tile * PW - farShift;
-      if (bx + PW < -40 || bx > INTERNAL_WIDTH + 40) continue;
+      if (bx + PW < -40 || bx > visW + 40) continue;
 
       switch (trackId) {
         // ==============================================================
@@ -3413,6 +3500,8 @@ const MonumentArt = {
       // Preenchimento regional complementar (barcos na água, vegetação típica, luzes de orla)
       this.drawRegionalFill(ctx, bx, horizonY, trackId, isNight, isDusk, nowSec);
     }
+    ctx.restore();
+    horizonY = origHorizonY;
 
     // Aviões distantes apenas nas principais metrópoles/capitais aéreas (não em todas)
     const airTracks = new Set([
@@ -3478,6 +3567,32 @@ const MonumentArt = {
         ctx.moveTo(bxB - 2.2, byB - 1);
         ctx.lineTo(bxB, byB);
         ctx.lineTo(bxB + 2.2, byB - 1);
+        ctx.stroke();
+      }
+    }
+
+    // Balões coloridos distantes em pistas de serra/interior (dia e tarde)
+    if (!isNight && (trackId === 'serra' || trackId === 'goiania' || trackId === 'campo_grande' || trackId === 'brasil' || trackId === 'cuiaba')) {
+      const bCols = ['#EF4444', '#FACC15', '#38BDF8'];
+      const bSpan = INTERNAL_WIDTH + 120;
+      for (let bi = 0; bi < 3; bi++) {
+        const bxBal = (((bi * 145 + nowSec * (4.2 + bi * 0.9) - curveShift * 0.14) % bSpan) + bSpan) % bSpan - 40;
+        const byBal = horizonY - (56 + bi * 11) + Math.sin(nowSec * 0.9 + bi * 2.1) * 2.5;
+        ctx.fillStyle = bCols[bi];
+        ctx.beginPath();
+        ctx.arc(bxBal, byBal, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(bxBal - 1.0, byBal - 2.2, 2.0, 2.2);
+        ctx.fillStyle = '#78350F';
+        ctx.fillRect(bxBal - 1.1, byBal + 4.2, 2.2, 1.5);
+        ctx.strokeStyle = 'rgba(120, 53, 15, 0.7)';
+        ctx.lineWidth = 0.5;
+        ctx.beginPath();
+        ctx.moveTo(bxBal - 1.6, byBal + 2.4);
+        ctx.lineTo(bxBal - 0.8, byBal + 4.2);
+        ctx.moveTo(bxBal + 1.6, byBal + 2.4);
+        ctx.lineTo(bxBal + 0.8, byBal + 4.2);
         ctx.stroke();
       }
     }

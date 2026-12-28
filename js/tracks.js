@@ -357,7 +357,7 @@ class TrackBuilder {
           }
         }
 
-        const hasPitWall = !!(idx >= 18 && idx < 90 && !isTunnel && !isBridge);
+        const hasPitWall = !!(idx >= 18 && idx < 90 && !isTunnel);
         let grandstandLeft = null;
         let grandstandRight = null;
         if (trackDef && trackDef.id === 'teste' && !isTunnel && !isBridge) {

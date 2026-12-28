@@ -777,17 +777,24 @@
       const lx2 = p2.x - p2.w - r2;
       const rx1 = p1.x + p1.w + r1;
       const rx2 = p2.x + p2.w + r2;
+      const ps = segment.pitSide || 1;
+      const skipLeft = !!(segment.pitWall && ps < 0);
+      const skipRight = !!(segment.pitWall && ps > 0);
 
-      // Mureta de proteção (New Jersey) dos dois lados
+      // Mureta de proteção (New Jersey) dos lados livres (não bloqueia a entrada/corredor do Pit Lane)
       const parH1 = Math.max(1.5, p1.w * 0.11);
       const parH2 = Math.max(0.8, p2.w * 0.11);
       const parW1 = Math.max(1.2, p1.w * 0.055);
       const parW2 = Math.max(0.6, p2.w * 0.055);
 
-      this.drawPoly(ctx, lx1 - parW1, p1.y + 0.5, lx1, p1.y + 0.5, lx2, p2.y - parH2, lx2 - parW2, p2.y - parH2, wallCol);
-      this.drawPoly(ctx, lx1 - parW1, p1.y - parH1, lx1, p1.y - parH1, lx2, p2.y - parH2, lx2 - parW2, p2.y - parH2, capCol);
-      this.drawPoly(ctx, rx1, p1.y + 0.5, rx1 + parW1, p1.y + 0.5, rx2 + parW2, p2.y - parH2, rx2, p2.y - parH2, wallCol);
-      this.drawPoly(ctx, rx1, p1.y - parH1, rx1 + parW1, p1.y - parH1, rx2 + parW2, p2.y - parH2, rx2, p2.y - parH2, capCol);
+      if (!skipLeft) {
+        this.drawPoly(ctx, lx1 - parW1, p1.y + 0.5, lx1, p1.y + 0.5, lx2, p2.y - parH2, lx2 - parW2, p2.y - parH2, wallCol);
+        this.drawPoly(ctx, lx1 - parW1, p1.y - parH1, lx1, p1.y - parH1, lx2, p2.y - parH2, lx2 - parW2, p2.y - parH2, capCol);
+      }
+      if (!skipRight) {
+        this.drawPoly(ctx, rx1, p1.y + 0.5, rx1 + parW1, p1.y + 0.5, rx2 + parW2, p2.y - parH2, rx2, p2.y - parH2, wallCol);
+        this.drawPoly(ctx, rx1, p1.y - parH1, rx1 + parW1, p1.y - parH1, rx2 + parW2, p2.y - parH2, rx2, p2.y - parH2, capCol);
+      }
 
       // Guardrail metálico duplo acima da mureta
       const railH1 = p1.w * 0.21;
@@ -798,14 +805,18 @@
       if (segment.index % 4 === 0 && p1.w > 6) {
         const pw = Math.max(1.2, p1.w * 0.028);
         ctx.fillStyle = postCol;
-        ctx.fillRect(lx1 - parW1 * 0.7, p1.y - railH1, pw, railH1 - parH1 * 0.5);
-        ctx.fillRect(rx1 + parW1 * 0.3, p1.y - railH1, pw, railH1 - parH1 * 0.5);
+        if (!skipLeft) ctx.fillRect(lx1 - parW1 * 0.7, p1.y - railH1, pw, railH1 - parH1 * 0.5);
+        if (!skipRight) ctx.fillRect(rx1 + parW1 * 0.3, p1.y - railH1, pw, railH1 - parH1 * 0.5);
       }
 
-      this.drawPoly(ctx, lx1 - parW1, p1.y - railH1, lx1, p1.y - railH1, lx2, p2.y - railH2, lx2 - parW2, p2.y - railH2, railCol);
-      this.drawPoly(ctx, lx1 - parW1, p1.y - railH1 + bar1 * 2.2, lx1, p1.y - railH1 + bar1 * 2.2, lx2, p2.y - railH2 + bar2 * 2.2, lx2 - parW2, p2.y - railH2 + bar2 * 2.2, railCol);
-      this.drawPoly(ctx, rx1, p1.y - railH1, rx1 + parW1, p1.y - railH1, rx2 + parW2, p2.y - railH2, rx2, p2.y - railH2, railCol);
-      this.drawPoly(ctx, rx1, p1.y - railH1 + bar1 * 2.2, rx1 + parW1, p1.y - railH1 + bar1 * 2.2, rx2 + parW2, p2.y - railH2 + bar2 * 2.2, rx2, p2.y - railH2 + bar2 * 2.2, railCol);
+      if (!skipLeft) {
+        this.drawPoly(ctx, lx1 - parW1, p1.y - railH1, lx1, p1.y - railH1, lx2, p2.y - railH2, lx2 - parW2, p2.y - railH2, railCol);
+        this.drawPoly(ctx, lx1 - parW1, p1.y - railH1 + bar1 * 2.2, lx1, p1.y - railH1 + bar1 * 2.2, lx2, p2.y - railH2 + bar2 * 2.2, lx2 - parW2, p2.y - railH2 + bar2 * 2.2, railCol);
+      }
+      if (!skipRight) {
+        this.drawPoly(ctx, rx1, p1.y - railH1, rx1 + parW1, p1.y - railH1, rx2 + parW2, p2.y - railH2, rx2, p2.y - railH2, railCol);
+        this.drawPoly(ctx, rx1, p1.y - railH1 + bar1 * 2.2, rx1 + parW1, p1.y - railH1 + bar1 * 2.2, rx2 + parW2, p2.y - railH2 + bar2 * 2.2, rx2, p2.y - railH2 + bar2 * 2.2, railCol);
+      }
     }
 
     renderTunnelBox(ctx, segment, isNearFront) {
