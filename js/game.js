@@ -110,6 +110,7 @@
       syncAudioUI();
 
       this.pauseBtn = document.getElementById('pause-btn');
+      this.topUtilityBar = document.getElementById('top-utility-bar');
       this.player = null;
       this.cars = [];
 
@@ -1040,6 +1041,11 @@
       this.player.eliminated = false;
       this.pitProgress = 0;
       this.lastEliminatedLap = 0;
+      this.knockoutActive = (this.gameMode === 'QUICK_RACE' && this.quickKnockout && !this.isQualifying);
+      this.knockoutGraceTimer = 18.0;
+      this.knockoutTimer = 8.0;
+      this.knockoutLastCutName = '';
+      this.knockoutCutBannerTimer = 0;
       this.cars.push(this.player);
 
       this.currentGhostTrail = [];
@@ -1700,6 +1706,7 @@
       if (this.pauseBtn) {
         const isRacingState = (this.state === 'RACING' || this.state === 'COUNTDOWN' || this.state === 'PAUSED' || this.state === 'RESUME_COUNTDOWN');
         this.pauseBtn.style.display = isRacingState ? 'flex' : 'none';
+        if (this.topUtilityBar) this.topUtilityBar.classList.toggle('in-race', isRacingState);
         const isPaused = (this.state === 'PAUSED' || this.state === 'RESUME_COUNTDOWN');
         this.pauseBtn.textContent = isPaused ? '▶' : '⏸';
         this.pauseBtn.title = isPaused ? 'Continuar Corrida' : 'Pausar Jogo';
@@ -2267,47 +2274,65 @@
           }
         }
 
+        const chips = (L && L.chips && L.chips.length) ? L.chips : null;
+        const curChipPos = chips ? chips.findIndex(c => c.i === this.selectedQuickTrackIndex) : -1;
+
         if (this.input.justPressedLeft) {
-          this.selectedQuickTrackIndex = (this.selectedQuickTrackIndex - 1 + TRACK_DEFINITIONS.length) % TRACK_DEFINITIONS.length;
+          if (chips && curChipPos !== -1) {
+            this.selectedQuickTrackIndex = chips[(curChipPos - 1 + chips.length) % chips.length].i;
+          } else {
+            this.selectedQuickTrackIndex = (this.selectedQuickTrackIndex - 1 + TRACK_DEFINITIONS.length) % TRACK_DEFINITIONS.length;
+          }
           this.trackIndex = this.selectedQuickTrackIndex;
           this.loadTrack(this.trackIndex);
           this.audio.playBeep(440, 0.05);
         }
         if (this.input.justPressedRight) {
-          this.selectedQuickTrackIndex = (this.selectedQuickTrackIndex + 1) % TRACK_DEFINITIONS.length;
-          this.trackIndex = this.selectedQuickTrackIndex;
-          this.loadTrack(this.trackIndex);
-          this.audio.playBeep(440, 0.05);
-        }
-        if (this.input.justPressedUp) {
-          if (this.selectedQuickTrackIndex < 4) {
-            // Se está na fileira clássica, sobe para a última fileira de capitais
-            this.selectedQuickTrackIndex = Math.min(TRACK_DEFINITIONS.length - 1, 22 + this.selectedQuickTrackIndex);
-          } else if (this.selectedQuickTrackIndex < 13) {
-            // Se está na 1ª fileira de capitais (4..12), sobe para a fileira clássica (0..3)
-            this.selectedQuickTrackIndex = Math.min(3, Math.floor((this.selectedQuickTrackIndex - 4) * (4 / 9)));
+          if (chips && curChipPos !== -1) {
+            this.selectedQuickTrackIndex = chips[(curChipPos + 1) % chips.length].i;
           } else {
-            // Sobe 1 fileira de capitais (-9 posições)
-            this.selectedQuickTrackIndex -= 9;
+            this.selectedQuickTrackIndex = (this.selectedQuickTrackIndex + 1) % TRACK_DEFINITIONS.length;
           }
           this.trackIndex = this.selectedQuickTrackIndex;
           this.loadTrack(this.trackIndex);
           this.audio.playBeep(440, 0.05);
+        }
+        const moveTrackVertical = (dir) => {
+          if (!chips || curChipPos === -1) return;
+          const cur = chips[curChipPos];
+          const curCx = cur.x + cur.w / 2;
+          // Agrupa fileiras únicas por coordenada Y
+          const rowYs = [];
+          for (let k = 0; k < chips.length; k++) {
+            const cy = Math.round(chips[k].y);
+            if (!rowYs.some(ry => Math.abs(ry - cy) < 4)) rowYs.push(cy);
+          }
+          rowYs.sort((a, b) => a - b);
+          const curRowIdx = rowYs.findIndex(ry => Math.abs(ry - cur.y) < 4);
+          if (curRowIdx === -1 || rowYs.length < 2) return;
+          const nextRowY = rowYs[(curRowIdx + dir + rowYs.length) % rowYs.length];
+          let bestChip = cur;
+          let bestDist = Infinity;
+          for (let k = 0; k < chips.length; k++) {
+            const ch = chips[k];
+            if (Math.abs(ch.y - nextRowY) < 4) {
+              const dist = Math.abs((ch.x + ch.w / 2) - curCx);
+              if (dist < bestDist) {
+                bestDist = dist;
+                bestChip = ch;
+              }
+            }
+          }
+          this.selectedQuickTrackIndex = bestChip.i;
+          this.trackIndex = this.selectedQuickTrackIndex;
+          this.loadTrack(this.trackIndex);
+          this.audio.playBeep(440, 0.05);
+        };
+        if (this.input.justPressedUp) {
+          moveTrackVertical(-1);
         }
         if (this.input.justPressedDown) {
-          if (this.selectedQuickTrackIndex < 4) {
-            // Se está na fileira clássica, desce para a 1ª fileira de capitais
-            this.selectedQuickTrackIndex = 4 + Math.floor(this.selectedQuickTrackIndex * (9 / 4));
-          } else if (this.selectedQuickTrackIndex >= 22) {
-            // Se está na última fileira de capitais, desce para a fileira clássica
-            this.selectedQuickTrackIndex = Math.min(3, Math.floor((this.selectedQuickTrackIndex - 22) * (4 / 9)));
-          } else {
-            // Desce 1 fileira de capitais (+9 posições)
-            this.selectedQuickTrackIndex = Math.min(TRACK_DEFINITIONS.length - 1, this.selectedQuickTrackIndex + 9);
-          }
-          this.trackIndex = this.selectedQuickTrackIndex;
-          this.loadTrack(this.trackIndex);
-          this.audio.playBeep(440, 0.05);
+          moveTrackVertical(1);
         }
 
         if (this.input.justPressedEnter) {
@@ -3726,25 +3751,59 @@
           }
         }
 
-        // Modo Eliminação (Knockout): elimina o último ativo a cada volta completada pelo líder
-        if (this.gameMode === 'QUICK_RACE' && this.quickKnockout && !this.isQualifying) {
-          const leadLap = rankedNow[0] ? rankedNow[0].laps : 0;
-          if (leadLap > this.lastEliminatedLap && this.lastEliminatedLap < TOTAL_LAPS - 1) {
-            this.lastEliminatedLap++;
-            let targetElim = null;
-            for (let ri = rankedNow.length - 1; ri >= 0; ri--) {
-              if (!rankedNow[ri].eliminated) {
-                targetElim = rankedNow[ri];
-                break;
+        // Modo Eliminação (Relógio da Guilhotina): elimina o último ativo a cada 8s após 18s iniciais até restar 1 vencedor!
+        if (this.knockoutActive && !this.finishingRace) {
+          if (this.knockoutCutBannerTimer > 0) this.knockoutCutBannerTimer = Math.max(0, this.knockoutCutBannerTimer - dt);
+          if (this.knockoutGraceTimer > 0) {
+            this.knockoutGraceTimer = Math.max(0, this.knockoutGraceTimer - dt);
+          } else {
+            this.knockoutTimer -= dt;
+            if (this.knockoutTimer <= 0) {
+              this.knockoutTimer = 8.0;
+              let activeCount = 0;
+              let targetElim = null;
+              for (let ri = rankedNow.length - 1; ri >= 0; ri--) {
+                if (!rankedNow[ri].eliminated) {
+                  activeCount++;
+                  if (!targetElim) targetElim = rankedNow[ri];
+                }
               }
-            }
-            if (targetElim) {
-              targetElim.eliminated = true;
-              if (targetElim.isPlayer) {
-                if (this.radio) this.radio.speak('Você foi eliminado na volta ' + this.lastEliminatedLap + '!', true);
-                this.finishRace();
-              } else if (this.radio) {
-                this.radio.speak('Eliminação na volta ' + this.lastEliminatedLap + '! ' + targetElim.driverCode + ' está fora!', true);
+              if (targetElim && activeCount > 1) {
+                targetElim.eliminated = true;
+                this.knockoutLastCutName = targetElim.isPlayer ? 'VOCÊ' : (targetElim.driverCode || 'RIVAL');
+                this.knockoutCutBannerTimer = 2.6;
+                if (targetElim.isPlayer) {
+                  if (this.radio) this.radio.speak('Você foi eliminado!', true);
+                  this.audio.playBeep(180, 0.35);
+                  this.finishRace();
+                  return;
+                } else {
+                  const remaining = activeCount - 1;
+                  this.audio.playBeep(260, 0.14);
+                  if (remaining === 1) {
+                    // Último sobrevivente venceu o modo Eliminação!
+                    if (this.radio) this.radio.speak(`Vitória! ${targetElim.driverCode} eliminado — você é o único sobrevivente!`, true);
+                    this.registerCarFinish(this.player, dt, 0, this.player.totalDistance);
+                    this.finishingRace = true;
+                    this.finishConfirmed = false;
+                    this.finishElapsed = 0;
+                    this.finishWaveTimer = 1.1;
+                    this.preFinishShow = false;
+                    this.preFinishIntensity = 1.0;
+                    this.finishFadeAlpha = 0;
+                    this.initFinishFireworks(1, false);
+                    this.finishCamOriginZ = this.wrapZ(this.player.z - PLAYER_Z_OFFSET);
+                    this.finishCameraX = this.player.x * this.getRoadWidth() * 0.65;
+                    const refSegK = this.findSegment(this.player.z);
+                    const refPctK = (this.player.z % SEGMENT_LENGTH) / SEGMENT_LENGTH;
+                    this.finishCameraY = CAMERA_HEIGHT + ((1 - refPctK) * refSegK.p1.world.y + refPctK * refSegK.p2.world.y);
+                    this.audio.playBeep(523, 0.2);
+                    setTimeout(() => this.audio.playBeep(659, 0.2), 200);
+                    setTimeout(() => this.audio.playBeep(880, 0.4), 400);
+                  } else if (this.radio) {
+                    this.radio.speak(`${targetElim.driverCode} eliminado! Restam ${remaining}!`, true);
+                  }
+                }
               }
             }
           }
@@ -3830,7 +3889,7 @@
           this.finishFadeAlpha = 0;
         }
       } else {
-        if (this.gameMode !== 'TIME_TRIAL' && this.state === 'RACING' && p && p.laps >= (TOTAL_LAPS - 1)) {
+        if (!this.knockoutActive && this.gameMode !== 'TIME_TRIAL' && this.state === 'RACING' && p && p.laps >= (TOTAL_LAPS - 1)) {
           const distToFinish = p.nextLapTarget - p.totalDistance;
           if (distToFinish <= 115 * SEGMENT_LENGTH && distToFinish > 0) {
             if (!this.preFinishShow) {
@@ -4374,7 +4433,7 @@
           return;
         }
 
-        if (p.laps >= TOTAL_LAPS) {
+        if (!this.knockoutActive && p.laps >= TOTAL_LAPS) {
           this.registerCarFinish(p, dt, stepZ, lapTargetDist);
           this.lapBannerTimer = 0;
           this.isLastLapBanner = false;
@@ -4855,7 +4914,7 @@
           const lapTargetDist = bot.nextLapTarget;
           bot.nextLapTarget += this.track.totalLength;
           bot.laps++;
-          if (bot.laps >= TOTAL_LAPS) {
+          if (!this.knockoutActive && bot.laps >= TOTAL_LAPS) {
             this.registerCarFinish(bot, dt, botStepZ, lapTargetDist);
           }
         }
@@ -5149,6 +5208,7 @@
         if (a.finishTime > 0 && b.finishTime > 0) return a.finishTime - b.finishTime;
         if (a.finishTime > 0) return -1;
         if (b.finishTime > 0) return 1;
+        if (!!a.eliminated !== !!b.eliminated) return a.eliminated ? 1 : -1;
         if (a.laps !== b.laps) return b.laps - a.laps;
         return b.totalDistance - a.totalDistance;
       });

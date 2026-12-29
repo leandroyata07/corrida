@@ -4,6 +4,103 @@
  */
 (function () {
   class MenuRenderer {
+    _drawChamferPath(ctx, x, y, w, h, cut = 4) {
+      const c = Math.min(cut, w * 0.25, h * 0.25);
+      ctx.beginPath();
+      ctx.moveTo(x + c, y);
+      ctx.lineTo(x + w - c, y);
+      ctx.lineTo(x + w, y + c);
+      ctx.lineTo(x + w, y + h - c);
+      ctx.lineTo(x + w - c, y + h);
+      ctx.lineTo(x + c, y + h);
+      ctx.lineTo(x, y + h - c);
+      ctx.lineTo(x, y + c);
+      ctx.closePath();
+    }
+
+    _drawNeoPanel(ctx, x, y, w, h, opts = {}) {
+      const cut = (opts.cut !== undefined) ? opts.cut : 5;
+      const selected = !!opts.selected;
+      const accent = opts.accent || '#F59E0B';
+      const grad = ctx.createLinearGradient(x, y, x, y + h);
+      if (selected) {
+        grad.addColorStop(0, opts.bgTop || 'rgba(20, 32, 56, 0.96)');
+        grad.addColorStop(1, opts.bgBot || 'rgba(10, 17, 32, 0.98)');
+      } else {
+        grad.addColorStop(0, opts.bgTop || 'rgba(13, 20, 34, 0.90)');
+        grad.addColorStop(1, opts.bgBot || 'rgba(7, 11, 20, 0.94)');
+      }
+      this._drawChamferPath(ctx, x, y, w, h, cut);
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      ctx.strokeStyle = selected ? accent : (opts.border || 'rgba(148, 163, 184, 0.28)');
+      ctx.lineWidth = selected ? 1.6 : 0.9;
+      ctx.stroke();
+
+      if (selected || opts.topBar) {
+        ctx.fillStyle = accent;
+        ctx.fillRect(x + cut + 1, y + 1.5, Math.max(0, w - cut * 2 - 2), 2.2);
+      }
+    }
+
+    _drawNeoButton(ctx, rect, label, opts = {}) {
+      if (!rect) return;
+      const { x, y, w, h } = rect;
+      const cut = (opts.cut !== undefined) ? opts.cut : 3.5;
+      const variant = opts.variant || 'neutral';
+      const palette = {
+        primary: { top: '#059669', bot: '#065F46', border: '#34D399', text: '#FFFFFF' },
+        amber:   { top: '#D97706', bot: '#92400E', border: '#FBBF24', text: '#FFFFFF' },
+        danger:  { top: '#3B1622', bot: '#1E1118', border: '#F87171', text: '#FCA5A5' },
+        accent:  { top: '#0E4A6F', bot: '#092B44', border: '#38BDF8', text: '#E0F2FE' },
+        purple:  { top: '#6D28D9', bot: '#4C1D95', border: '#C4B5FD', text: '#FFFFFF' },
+        neutral: { top: '#1E293B', bot: '#0F172A', border: '#475569', text: '#E2E8F0' }
+      }[variant] || { top: '#1E293B', bot: '#0F172A', border: '#475569', text: '#E2E8F0' };
+
+      const grad = ctx.createLinearGradient(x, y, x, y + h);
+      grad.addColorStop(0, opts.bgTop || palette.top);
+      grad.addColorStop(1, opts.bgBot || palette.bot);
+      this._drawChamferPath(ctx, x, y, w, h, cut);
+      ctx.fillStyle = grad;
+      ctx.fill();
+      ctx.strokeStyle = opts.border || palette.border;
+      ctx.lineWidth = opts.lineWidth || 1.1;
+      ctx.stroke();
+
+      ctx.fillStyle = opts.textCol || palette.text;
+      ctx.font = opts.font || 'italic bold 7.2px "Segoe UI", Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, x + w / 2, y + h / 2 + 0.3);
+    }
+
+    _drawNeoHeader(ctx, title, subtitle, touchSafe) {
+      const cx = INTERNAL_WIDTH / 2;
+      const titleY = touchSafe ? 17 : 20;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+      ctx.font = touchSafe ? 'italic 900 11px "Segoe UI", Arial, sans-serif' : 'italic 900 12.5px "Segoe UI", Arial, sans-serif';
+      ctx.fillText(title, cx + 0.8, titleY + 0.8);
+      ctx.fillStyle = '#F8FAFC';
+      ctx.fillText(title, cx, titleY);
+
+      const barW = Math.min(180, ctx.measureText(title).width + 24);
+      const barGrad = ctx.createLinearGradient(cx - barW / 2, 0, cx + barW / 2, 0);
+      barGrad.addColorStop(0, 'rgba(245, 158, 11, 0)');
+      barGrad.addColorStop(0.5, '#F59E0B');
+      barGrad.addColorStop(1, 'rgba(245, 158, 11, 0)');
+      ctx.fillStyle = barGrad;
+      ctx.fillRect(cx - barW / 2, titleY + 7.5, barW, 1.3);
+
+      if (subtitle) {
+        ctx.fillStyle = '#94A3B8';
+        ctx.font = touchSafe ? 'bold 6.2px monospace' : 'bold 6.8px monospace';
+        ctx.fillText(subtitle, cx, titleY + 13);
+      }
+    }
+
     getSetupLayout() {
       const touchSafe = this.input.touchControlsVisible;
       const boxW = touchSafe ? 304 : 332;
@@ -462,19 +559,14 @@
       const creditsY = touchSafe ? 194 : 204;
       const creditsText = 'Desenvolvido por Leandro Yata - 2026 - (75) 99190-2534';
 
-      // Botão discreto da Sala de Troféus no canto superior esquerdo
-      ctx.save();
-      ctx.fillStyle = 'rgba(12, 18, 32, 0.88)';
-      ctx.fillRect(6, 6, 66, 15);
-      ctx.strokeStyle = '#FFD700';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(6, 6, 66, 15);
-      ctx.fillStyle = '#FFD700';
-      ctx.font = 'bold 6.5px monospace';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('🏆 TROFÉUS', 39, 13.5);
-      ctx.restore();
+      // Botão Neo-Arcade da Sala de Troféus no canto superior esquerdo
+      this._drawNeoButton(ctx, { x: 6, y: 6, w: 68, h: 15 }, 'TROFÉUS', {
+        variant: 'neutral',
+        border: '#F59E0B',
+        textCol: '#FDE68A',
+        font: 'italic bold 6.8px "Segoe UI", Arial, sans-serif',
+        cut: 3
+      });
 
       ctx.font = 'bold 6.2px monospace';
       ctx.textAlign = 'center';
@@ -706,18 +798,11 @@
       const now = performance.now();
 
       // Fundo escuro translúcido revelando a pista ao fundo
-      ctx.fillStyle = 'rgba(6, 9, 18, 0.82)';
+      ctx.fillStyle = 'rgba(7, 11, 20, 0.84)';
       ctx.fillRect(0, 0, INTERNAL_WIDTH, INTERNAL_HEIGHT);
 
       ctx.save();
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#00E5FF';
-      ctx.font = touchSafe ? 'bold 11px monospace' : 'bold 13px monospace';
-      ctx.fillText('MODOS DE JOGO', INTERNAL_WIDTH / 2, touchSafe ? 19 : 23);
-
-      ctx.fillStyle = '#FFD700';
-      ctx.font = touchSafe ? 'bold 6.8px monospace' : 'bold 7.8px monospace';
-      ctx.fillText('SELECIONE O TIPO DE DISPUTA', INTERNAL_WIDTH / 2, touchSafe ? 29 : 33);
+      this._drawNeoHeader(ctx, 'MODOS DE JOGO', 'SELECIONE O FORMATO DA DISPUTA', touchSafe);
 
       const cupInfo = (typeof REGIONAL_CUPS !== 'undefined') ? REGIONAL_CUPS.find(c => c.id === this.champSubMode) : null;
       const modes = [
@@ -746,12 +831,12 @@
           id: 1,
           title: this.quickKnockout ? 'ELIMINAÇÃO (KNOCKOUT)' : 'CORRIDA RÁPIDA',
           icon: this.quickKnockout ? '💀' : '⚡',
-          badge: this.quickKnockout ? 'ÚLTIMO CAI POR VOLTA' : 'AÇÃO IMEDIATA',
+          badge: this.quickKnockout ? 'RELÓGIO DA GUILHOTINA' : 'AÇÃO IMEDIATA',
           color: this.quickKnockout ? '#FB7185' : '#00E5FF',
           lines: this.quickKnockout ? [
-            '• ÚLTIMO É ELIMINADO/VOLTA',
-            '• PRESSÃO DO INÍCIO AO FIM',
-            '• [↑/↓] ALTERNA PADRÃO'
+            '• CORTE A CADA 8 SEGUNDOS',
+            '• ÚLTIMO ATIVO É ELIMINADO',
+            '• SOBREVIVA ATÉ O 1º LUGAR'
           ] : [
             '• ESCOLHA 1 CIRCUITO',
             '• DUELO C/ 19 BOTS',
@@ -780,111 +865,71 @@
         const isSelected = (this.selectedModeIndex === item.id);
         const { x, y, w, h } = item.box;
 
-        // Fundo do card
-        const cardGrad = ctx.createLinearGradient(x, y, x, y + h);
-        if (isSelected) {
-          cardGrad.addColorStop(0, 'rgba(18, 30, 52, 0.96)');
-          cardGrad.addColorStop(1, 'rgba(10, 16, 30, 0.98)');
-        } else {
-          cardGrad.addColorStop(0, 'rgba(12, 16, 26, 0.88)');
-          cardGrad.addColorStop(1, 'rgba(6, 9, 16, 0.92)');
-        }
-        ctx.fillStyle = cardGrad;
-        ctx.fillRect(x, y, w, h);
-
-        // Borda com brilho se selecionado
-        if (isSelected) {
-          ctx.strokeStyle = item.color;
-          ctx.lineWidth = 1.8;
-          ctx.strokeRect(x, y, w, h);
-
-          ctx.fillStyle = item.color;
-          ctx.fillRect(x + 2, y + 2, w - 4, 3);
-        } else {
-          ctx.strokeStyle = 'rgba(70, 90, 120, 0.4)';
-          ctx.lineWidth = 1;
-          ctx.strokeRect(x, y, w, h);
-        }
+        // Card Neo-Arcade chanfrado
+        this._drawNeoPanel(ctx, x, y, w, h, {
+          selected: isSelected,
+          accent: item.color,
+          cut: 5
+        });
 
         // Tag superior
-        ctx.fillStyle = isSelected ? item.color : '#78909C';
-        ctx.font = 'bold 5.8px monospace';
+        ctx.fillStyle = isSelected ? item.color : '#64748B';
+        ctx.font = 'bold 5.6px monospace';
         ctx.textAlign = 'center';
-        ctx.fillText(`[ ${item.badge} ]`, x + w / 2, y + 14);
+        ctx.textBaseline = 'middle';
+        ctx.fillText(item.badge, x + w / 2, y + 13);
 
         // Ícone grande
-        ctx.font = '16px monospace';
-        ctx.fillText(item.icon, x + w / 2, y + 35);
+        ctx.font = '15px monospace';
+        ctx.fillText(item.icon, x + w / 2, y + 32);
 
-        // Título do modo
-        ctx.fillStyle = isSelected ? '#FFFFFF' : '#B0BEC5';
-        ctx.font = 'bold 7.8px monospace';
-        ctx.fillText(item.title, x + w / 2, y + 52);
+        // Título do modo (tipografia esportiva)
+        ctx.fillStyle = isSelected ? '#F8FAFC' : '#CBD5E1';
+        ctx.font = 'italic bold 7.8px "Segoe UI", Arial, sans-serif';
+        ctx.fillText(item.title, x + w / 2, y + 49);
 
-        // Linha divisória
-        ctx.fillStyle = isSelected ? item.color : 'rgba(100, 120, 150, 0.3)';
-        ctx.fillRect(x + 8, y + 58, w - 16, 1);
+        // Linha divisória suave
+        ctx.fillStyle = isSelected ? item.color : 'rgba(148, 163, 184, 0.22)';
+        ctx.fillRect(x + 10, y + 57, w - 20, 1);
 
         // Linhas de descrição
         ctx.textAlign = 'left';
-        ctx.font = '6.2px monospace';
-        ctx.fillStyle = isSelected ? '#E2E8F0' : '#8898AA';
+        ctx.font = '6.0px monospace';
+        ctx.fillStyle = isSelected ? '#E2E8F0' : '#94A3B8';
         for (let l = 0; l < item.lines.length; l++) {
-          ctx.fillText(item.lines[l], x + 7, y + 72 + l * 12);
+          ctx.fillText(item.lines[l], x + 8, y + 70 + l * 12);
         }
 
         // Pill de alternância Oficial / Custom dentro do card 0 (Campeonato)
         if (item.id === 0 && L.btnChampType) {
-          const tb = L.btnChampType;
-          ctx.fillStyle = this.customChampionship ? 'rgba(14, 116, 144, 0.85)' : 'rgba(30, 41, 59, 0.92)';
-          ctx.fillRect(tb.x, tb.y, tb.w, tb.h);
-          ctx.strokeStyle = this.customChampionship ? '#38BDF8' : '#F59E0B';
-          ctx.lineWidth = 1;
-          ctx.strokeRect(tb.x, tb.y, tb.w, tb.h);
-          ctx.textAlign = 'center';
-          ctx.fillStyle = this.customChampionship ? '#E0F2FE' : '#FDE68A';
-          ctx.font = 'bold 5.8px monospace';
-          ctx.fillText(this.customChampionship ? '◀ CUSTOM (5-31) ▶' : '◀ OFICIAL (31) ▶', tb.x + tb.w / 2, tb.y + tb.h * 0.72);
+          this._drawNeoButton(
+            ctx,
+            L.btnChampType,
+            this.customChampionship ? '◀ CUSTOM (5-31) ▶' : '◀ OFICIAL (31) ▶',
+            {
+              variant: this.customChampionship ? 'accent' : 'amber',
+              font: 'bold 5.6px monospace',
+              cut: 2.5
+            }
+          );
         }
 
         // Status no rodapé do card
         ctx.textAlign = 'center';
         if (isSelected) {
-          const blink = Math.floor(now / 320) % 2 === 0;
-          ctx.fillStyle = blink ? item.color : '#FFFFFF';
-          ctx.font = 'bold 6.6px monospace';
-          ctx.fillText('▶ SELECIONADO ◀', x + w / 2, y + h - 8);
+          ctx.fillStyle = item.color;
+          ctx.font = 'italic bold 6.4px "Segoe UI", Arial, sans-serif';
+          ctx.fillText('● ATIVO', x + w / 2, y + h - 8);
         } else {
           ctx.fillStyle = '#64748B';
-          ctx.font = '6.0px monospace';
-          ctx.fillText('TOQUE P/ ESCOLHER', x + w / 2, y + h - 8);
+          ctx.font = '5.8px monospace';
+          ctx.fillText('SELECIONAR', x + w / 2, y + h - 8);
         }
       }
 
-      // Botões inferiores: VOLTAR e CONFIRMAR
-      const btnB = L.btnBack;
-      if (btnB) {
-        ctx.fillStyle = '#1E293B';
-        ctx.fillRect(btnB.x, btnB.y, btnB.w, btnB.h);
-        ctx.strokeStyle = '#EF4444';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(btnB.x, btnB.y, btnB.w, btnB.h);
-        ctx.fillStyle = '#EF4444';
-        ctx.font = touchSafe ? 'bold 6.8px monospace' : 'bold 7.5px monospace';
-        ctx.fillText('◀ VOLTAR', btnB.x + btnB.w / 2, btnB.y + btnB.h / 2 + 2.5);
-      }
-
-      const btnC = L.btnConfirm;
-      if (btnC) {
-        ctx.fillStyle = '#065F46';
-        ctx.fillRect(btnC.x, btnC.y, btnC.w, btnC.h);
-        ctx.strokeStyle = '#10B981';
-        ctx.lineWidth = 1.2;
-        ctx.strokeRect(btnC.x, btnC.y, btnC.w, btnC.h);
-        ctx.fillStyle = '#FFFFFF';
-        ctx.font = touchSafe ? 'bold 7.2px monospace' : 'bold 8px monospace';
-        ctx.fillText('CONTINUAR ▶', btnC.x + btnC.w / 2, btnC.y + btnC.h / 2 + 2.5);
-      }
+      // Botões inferiores padronizados: VOLTAR e CONTINUAR
+      this._drawNeoButton(ctx, L.btnBack, '◀ VOLTAR', { variant: 'danger', font: touchSafe ? 'italic bold 6.8px "Segoe UI", Arial, sans-serif' : 'italic bold 7.4px "Segoe UI", Arial, sans-serif' });
+      this._drawNeoButton(ctx, L.btnConfirm, 'CONTINUAR ▶', { variant: 'primary', font: touchSafe ? 'italic bold 7.0px "Segoe UI", Arial, sans-serif' : 'italic bold 7.6px "Segoe UI", Arial, sans-serif' });
 
       ctx.restore();
     }
@@ -1048,83 +1093,74 @@
       const track = TRACK_DEFINITIONS[this.selectedQuickTrackIndex] || TRACK_DEFINITIONS[0];
 
       // Fundo escuro translúcido permitindo ver o circuito e monumentos rolando em 3D atrás!
-      ctx.fillStyle = 'rgba(6, 9, 18, 0.82)';
+      ctx.fillStyle = 'rgba(7, 11, 20, 0.84)';
       ctx.fillRect(0, 0, INTERNAL_WIDTH, INTERNAL_HEIGHT);
 
       ctx.save();
       ctx.textAlign = 'center';
-      ctx.fillStyle = '#00E5FF';
-      ctx.font = touchSafe ? 'bold 9.5px monospace' : 'bold 10.5px monospace';
-      ctx.fillText('CIRCUITOS DO BRASIL — 4 CLÁSSICAS & 27 CAPITAIS', INTERNAL_WIDTH / 2, touchSafe ? 9.5 : 10.5);
+      ctx.fillStyle = '#F8FAFC';
+      ctx.font = touchSafe ? 'italic 900 9.5px "Segoe UI", Arial, sans-serif' : 'italic 900 10.5px "Segoe UI", Arial, sans-serif';
+      ctx.fillText('SELEÇÃO DE CIRCUITO', INTERNAL_WIDTH / 2, touchSafe ? 9.5 : 10.5);
 
-      // 1. Grade de Chips (Fileira Clássica Dourada + 27 Capitais)
+      // 1. Grade de Chips Neo-Arcade (Clássicas + 27 Capitais)
       for (let c = 0; c < L.chips.length; c++) {
         const chip = L.chips[c];
         const isSel = (this.selectedQuickTrackIndex === chip.i);
         const tDef = TRACK_DEFINITIONS[chip.i];
-        const stateTxt = chip.isClassic 
+        const stateTxt = chip.isClassic
           ? `★ ${tDef.stateCode || tDef.name.split(' ')[0]}`
           : (tDef.stateCode || (chip.i - 3));
 
+        this._drawChamferPath(ctx, chip.x, chip.y, chip.w, chip.h, 2);
         if (chip.isClassic) {
-          ctx.fillStyle = isSel ? '#FFD700' : 'rgba(245, 158, 11, 0.22)';
-          ctx.fillRect(chip.x, chip.y, chip.w, chip.h);
-          ctx.strokeStyle = isSel ? '#FFFFFF' : '#F59E0B';
-          ctx.lineWidth = isSel ? 1.3 : 0.8;
-          ctx.strokeRect(chip.x, chip.y, chip.w, chip.h);
-          ctx.fillStyle = isSel ? '#041019' : '#FDE68A';
-          ctx.font = 'bold 5.8px monospace';
+          ctx.fillStyle = isSel ? '#F59E0B' : 'rgba(245, 158, 11, 0.16)';
+          ctx.fill();
+          ctx.strokeStyle = isSel ? '#FEF3C7' : 'rgba(245, 158, 11, 0.6)';
+          ctx.lineWidth = isSel ? 1.2 : 0.7;
+          ctx.stroke();
+          ctx.fillStyle = isSel ? '#090D16' : '#FDE68A';
+          ctx.font = 'bold 5.6px monospace';
         } else {
-          ctx.fillStyle = isSel ? '#00E5FF' : 'rgba(15, 23, 42, 0.85)';
-          ctx.fillRect(chip.x, chip.y, chip.w, chip.h);
-          ctx.strokeStyle = isSel ? '#FFD700' : 'rgba(70, 90, 120, 0.4)';
-          ctx.lineWidth = isSel ? 1.2 : 0.6;
-          ctx.strokeRect(chip.x, chip.y, chip.w, chip.h);
-          ctx.fillStyle = isSel ? '#041019' : '#CBD5E1';
+          ctx.fillStyle = isSel ? '#38BDF8' : 'rgba(15, 23, 42, 0.88)';
+          ctx.fill();
+          ctx.strokeStyle = isSel ? '#F8FAFC' : 'rgba(148, 163, 184, 0.25)';
+          ctx.lineWidth = isSel ? 1.1 : 0.6;
+          ctx.stroke();
+          ctx.fillStyle = isSel ? '#090D16' : '#CBD5E1';
           ctx.font = 'bold 5.6px monospace';
         }
         ctx.textAlign = 'center';
-        ctx.fillText(stateTxt, chip.x + chip.w / 2, chip.y + chip.h * 0.75);
+        ctx.textBaseline = 'middle';
+        ctx.fillText(stateTxt, chip.x + chip.w / 2, chip.y + chip.h * 0.54);
 
         // Medalha de melhor resultado salvo no chip do estado
         const rec = (typeof TrackRecords !== 'undefined') ? TrackRecords.get(tDef.id) : null;
         if (rec && rec.bestRank > 0 && rec.bestRank <= 3) {
-          ctx.fillStyle = rec.bestRank === 1 ? '#FFD700' : (rec.bestRank === 2 ? '#E2E8F0' : '#D97706');
+          ctx.fillStyle = rec.bestRank === 1 ? '#FACC15' : (rec.bestRank === 2 ? '#E2E8F0' : '#D97706');
           ctx.fillRect(chip.x + chip.w - 3.5, chip.y + 1.2, 2.4, 2.4);
         }
       }
 
-      // 2. Card Central da Capital & Monumento
+      // 2. Card Central Neo-Arcade da Capital & Monumento
       const { bX, bY, bW, bH } = L;
-      const cardGrad = ctx.createLinearGradient(bX, bY, bX, bY + bH);
-      cardGrad.addColorStop(0, 'rgba(14, 22, 38, 0.95)');
-      cardGrad.addColorStop(1, 'rgba(8, 12, 22, 0.97)');
-      ctx.fillStyle = cardGrad;
-      ctx.fillRect(bX, bY, bW, bH);
+      this._drawNeoPanel(ctx, bX, bY, bW, bH, { selected: true, accent: '#F59E0B', cut: 6 });
 
-      ctx.strokeStyle = '#00E5FF';
-      ctx.lineWidth = 1.4;
-      ctx.strokeRect(bX, bY, bW, bH);
-
-      // Faixa superior colorida do card
-      ctx.fillStyle = '#00E5FF';
-      ctx.fillRect(bX + 2, bY + 2, bW - 4, 2.5);
-
-      // Título: [ 01 / 27 ]  CAPITAL • UF
+      // Título: 01 / 32 • CAPITAL
       const numStr = (this.selectedQuickTrackIndex + 1 < 10 ? '0' : '') + (this.selectedQuickTrackIndex + 1);
       ctx.textAlign = 'center';
-      ctx.fillStyle = '#FFD700';
-      ctx.font = 'bold 8px monospace';
-      ctx.fillText(`[ ${numStr} / ${TRACK_DEFINITIONS.length} ]  ${track.name}`, bX + bW / 2, bY + 13);
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#F8FAFC';
+      ctx.font = 'italic 900 8.8px "Segoe UI", Arial, sans-serif';
+      ctx.fillText(`${numStr}/${TRACK_DEFINITIONS.length}  •  ${track.name}`, bX + bW / 2, bY + 12);
 
       // Subtítulo do Monumento
-      ctx.fillStyle = '#FFFFFF';
-      ctx.font = 'bold 6.2px monospace';
-      ctx.fillText(`${track.flag} MONUMENTO: ${track.monument}`, bX + bW / 2, bY + 22);
+      ctx.fillStyle = '#FBBF24';
+      ctx.font = 'bold 6.0px monospace';
+      ctx.fillText(`${track.flag} ${track.monument}`, bX + bW / 2, bY + 21.5);
 
-      // Linha divisória
-      ctx.fillStyle = 'rgba(0, 229, 255, 0.25)';
-      ctx.fillRect(bX + 8, bY + 26, bW - 16, 1);
+      // Linha divisória suave
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.22)';
+      ctx.fillRect(bX + 10, bY + 26, bW - 20, 1);
 
       // Lado Esquerdo do Card: Minimapa da Pista
       const mapBoxW = 75;
@@ -1213,59 +1249,26 @@
       ctx.fillText('▶ CIRCUITO PRONTO PARA CORRER ◀', bX + bW / 2, bY + bH - 6);
 
       // Setas laterais de navegação ◀ e ▶
-      const drawSideArrow = (btn, isLeft) => {
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
-        ctx.fillRect(btn.x, btn.y, btn.w, btn.h);
-        ctx.strokeStyle = '#00E5FF';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(btn.x, btn.y, btn.w, btn.h);
-        ctx.fillStyle = '#00E5FF';
-        ctx.font = 'bold 10px monospace';
-        ctx.textAlign = 'center';
-        ctx.fillText(isLeft ? '◀' : '▶', btn.x + btn.w / 2, btn.y + btn.h / 2 + 3.5);
-      };
-      if (L.btnPrev) drawSideArrow(L.btnPrev, true);
-      if (L.btnNext) drawSideArrow(L.btnNext, false);
+      if (L.btnPrev) this._drawNeoButton(ctx, L.btnPrev, '◀', { variant: 'accent', font: 'bold 9.5px monospace', cut: 3 });
+      if (L.btnNext) this._drawNeoButton(ctx, L.btnNext, '▶', { variant: 'accent', font: 'bold 9.5px monospace', cut: 3 });
 
-      // Botão central: NORMAL / ESPELHO (apenas fora do Campeonato)
-      const btnM = L.btnMirror;
-      if (btnM) {
-        ctx.fillStyle = this.mirrorTrack ? '#7C3AED' : '#0E1626';
-        ctx.fillRect(btnM.x, btnM.y, btnM.w, btnM.h);
-        ctx.strokeStyle = this.mirrorTrack ? '#FFFFFF' : '#00E5FF';
-        ctx.lineWidth = 1.2;
-        ctx.strokeRect(btnM.x, btnM.y, btnM.w, btnM.h);
-        ctx.fillStyle = '#FFFFFF';
-        ctx.font = touchSafe ? 'bold 6.4px monospace' : 'bold 7.2px monospace';
-        ctx.fillText(this.mirrorTrack ? '⇄ ESPELHO' : '⇄ NORMAL', btnM.x + btnM.w / 2, btnM.y + btnM.h / 2 + 2.5);
+      // Botão central: NORMAL / ESPELHO
+      if (L.btnMirror) {
+        this._drawNeoButton(ctx, L.btnMirror, this.mirrorTrack ? '⇄ ESPELHO' : '⇄ NORMAL', {
+          variant: this.mirrorTrack ? 'purple' : 'neutral',
+          font: touchSafe ? 'bold 6.4px monospace' : 'bold 7.0px monospace'
+        });
       }
 
       // Botões inferiores: VOLTAR e ESCOLHER CARRO
-      const btnB = L.btnBack;
-      if (btnB) {
-        ctx.fillStyle = 'rgba(239, 68, 68, 0.15)';
-        ctx.fillRect(btnB.x, btnB.y, btnB.w, btnB.h);
-        ctx.strokeStyle = '#EF4444';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(btnB.x, btnB.y, btnB.w, btnB.h);
-        ctx.fillStyle = '#EF4444';
-        ctx.font = touchSafe ? 'bold 6.8px monospace' : 'bold 7.5px monospace';
-        ctx.textAlign = 'center';
-        ctx.fillText('◀ VOLTAR [B]', btnB.x + btnB.w / 2, btnB.y + btnB.h / 2 + 2.5);
-      }
-
-      const btnC = L.btnConfirm;
-      if (btnC) {
-        ctx.fillStyle = 'rgba(16, 185, 129, 0.22)';
-        ctx.fillRect(btnC.x, btnC.y, btnC.w, btnC.h);
-        ctx.strokeStyle = '#10B981';
-        ctx.lineWidth = 1.2;
-        ctx.strokeRect(btnC.x, btnC.y, btnC.w, btnC.h);
-        ctx.fillStyle = '#FFFFFF';
-        ctx.font = touchSafe ? 'bold 7.2px monospace' : 'bold 8px monospace';
-        ctx.textAlign = 'center';
-        ctx.fillText('ESCOLHER CARRO [A] ▶', btnC.x + btnC.w / 2, btnC.y + btnC.h / 2 + 2.5);
-      }
+      this._drawNeoButton(ctx, L.btnBack, '◀ VOLTAR', {
+        variant: 'danger',
+        font: touchSafe ? 'italic bold 6.8px "Segoe UI", Arial, sans-serif' : 'italic bold 7.4px "Segoe UI", Arial, sans-serif'
+      });
+      this._drawNeoButton(ctx, L.btnConfirm, 'ESCOLHER CARRO ▶', {
+        variant: 'primary',
+        font: touchSafe ? 'italic bold 7.0px "Segoe UI", Arial, sans-serif' : 'italic bold 7.6px "Segoe UI", Arial, sans-serif'
+      });
 
       ctx.restore();
     }
@@ -1386,13 +1389,13 @@
       const touchSafe = L.touchSafe;
 
       // Fundo translúcido deixando a pista rolar suavemente atrás da garagem
-      ctx.fillStyle = 'rgba(6, 9, 18, 0.82)';
+      ctx.fillStyle = 'rgba(7, 11, 20, 0.84)';
       ctx.fillRect(0, 0, INTERNAL_WIDTH, INTERNAL_HEIGHT);
 
       ctx.save();
       ctx.textAlign = 'center';
-      ctx.fillStyle = '#00E5FF';
-      ctx.font = touchSafe ? 'bold 9px monospace' : 'bold 11px monospace';
+      ctx.fillStyle = '#F8FAFC';
+      ctx.font = touchSafe ? 'italic 900 9.2px "Segoe UI", Arial, sans-serif' : 'italic 900 10.8px "Segoe UI", Arial, sans-serif';
       ctx.fillText('GARAGEM LH44 — ESCOLHA SUA MÁQUINA', INTERNAL_WIDTH / 2, touchSafe ? 11 : 12);
 
       const CAR_SHORT_NAMES = [
@@ -1408,28 +1411,29 @@
           const chip = L.chips[c];
           const isSel = (chip.i === this.selectedCarIndex);
 
+          this._drawChamferPath(ctx, chip.x, chip.y, chip.w, chip.h, 2);
           if (isSel) {
             const selGrad = ctx.createLinearGradient(chip.x, chip.y, chip.x, chip.y + chip.h);
-            selGrad.addColorStop(0, '#00E5FF');
-            selGrad.addColorStop(1, '#0284C7');
+            selGrad.addColorStop(0, '#F59E0B');
+            selGrad.addColorStop(1, '#D97706');
             ctx.fillStyle = selGrad;
-            ctx.fillRect(chip.x, chip.y, chip.w, chip.h);
-            ctx.strokeStyle = '#FFFFFF';
+            ctx.fill();
+            ctx.strokeStyle = '#FEF3C7';
             ctx.lineWidth = 1.2;
-            ctx.strokeRect(chip.x, chip.y, chip.w, chip.h);
+            ctx.stroke();
 
-            ctx.fillStyle = '#060D1A';
+            ctx.fillStyle = '#090D16';
             ctx.font = `900 ${touchSafe ? 5.8 : 6.4}px monospace`;
             ctx.textAlign = 'center';
             ctx.fillText(CAR_SHORT_NAMES[chip.i] || `${chip.i + 1}`, chip.x + chip.w / 2, chip.y + chip.h * 0.78);
           } else {
             ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
-            ctx.fillRect(chip.x, chip.y, chip.w, chip.h);
-            ctx.strokeStyle = 'rgba(100, 116, 139, 0.45)';
-            ctx.lineWidth = 0.8;
-            ctx.strokeRect(chip.x, chip.y, chip.w, chip.h);
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+            ctx.lineWidth = 0.7;
+            ctx.stroke();
 
-            ctx.fillStyle = '#94A3B8';
+            ctx.fillStyle = '#CBD5E1';
             ctx.font = `bold ${touchSafe ? 5.4 : 6.0}px monospace`;
             ctx.textAlign = 'center';
             ctx.fillText(CAR_SHORT_NAMES[chip.i] || `${chip.i + 1}`, chip.x + chip.w / 2, chip.y + chip.h * 0.78);
@@ -1442,34 +1446,27 @@
       const now = performance.now();
       const { bW, bH, bX, bY } = L;
 
-      // Card principal do showroom
-      const panelGrad = ctx.createLinearGradient(0, bY, 0, bY + bH);
-      panelGrad.addColorStop(0, 'rgba(16, 22, 36, 0.95)');
-      panelGrad.addColorStop(1, 'rgba(9, 13, 22, 0.97)');
-      ctx.fillStyle = panelGrad;
-      ctx.fillRect(bX, bY, bW, bH);
-      ctx.strokeStyle = '#00E5FF';
-      ctx.lineWidth = 1.1;
-      ctx.strokeRect(bX, bY, bW, bH);
+      // Card principal Neo-Arcade do showroom
+      this._drawNeoPanel(ctx, bX, bY, bW, bH, { selected: true, accent: '#F59E0B', cut: 6 });
 
       // Botões laterais ◀ ▶ de navegação
-      const pulseX = Math.sin(now * 0.006) * 2;
-      ctx.fillStyle = '#00E5FF';
-      ctx.font = touchSafe ? 'bold 15px monospace' : 'bold 18px monospace';
+      const pulseX = Math.sin(now * 0.006) * 1.5;
+      ctx.fillStyle = '#38BDF8';
+      ctx.font = touchSafe ? 'bold 14px monospace' : 'bold 16px monospace';
       ctx.fillText('◀', bX - 12 - pulseX, bY + bH / 2 + 5);
       ctx.fillText('▶', bX + bW + 12 + pulseX, bY + bH / 2 + 5);
 
-      // Plataforma iluminada centralizada
+      // Plataforma iluminada centralizada (posicionada um pouco acima para deixar folga limpa abaixo dos pneus)
       const platX = INTERNAL_WIDTH / 2;
-      const platY = bY + (touchSafe ? 38 : 43);
+      const platY = bY + (touchSafe ? 34 : 38);
       ctx.fillStyle = 'rgba(0, 229, 255, 0.12)';
       ctx.beginPath();
-      ctx.ellipse(platX, platY, touchSafe ? 52 : 66, touchSafe ? 8.5 : 10.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(platX, platY, touchSafe ? 52 : 66, touchSafe ? 8.0 : 9.8, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(0, 229, 255, 0.45)';
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.ellipse(platX, platY, touchSafe ? 48 : 62, touchSafe ? 7.0 : 8.8, 0, 0, Math.PI * 2);
+      ctx.ellipse(platX, platY, touchSafe ? 48 : 62, touchSafe ? 6.6 : 8.2, 0, 0, Math.PI * 2);
       ctx.stroke();
 
       // Carro em exibição na plataforma giratória charmosa movimentando suavemente de um lado para o outro
@@ -1478,9 +1475,9 @@
       car.render(
         ctx,
         platX,
-        bY + (touchSafe ? 25 : 29),
-        touchSafe ? 84 : 98,
-        touchSafe ? 52 : 62,
+        bY + (touchSafe ? 21 : 24),
+        touchSafe ? 82 : 96,
+        touchSafe ? 50 : 60,
         showcaseBrake,
         showcaseSteer,
         color.hex,
@@ -1492,21 +1489,44 @@
         }
       );
 
-      // Identificação e número do carro selecionado posicionado com folga e destaque ABAIXO do carro (sem invadir tetos ou escadas)
-      const carIdxNum = (this.selectedCarIndex + 1).toString().padStart(2, '0');
-      const badgeTitleY = bY + (touchSafe ? 53 : 60);
-      const badgeTitleW = Math.min(bW - 24, 200);
-      const badgeTitleH = touchSafe ? 11 : 12;
-      ctx.fillStyle = 'rgba(6, 12, 22, 0.88)';
-      ctx.fillRect(INTERNAL_WIDTH / 2 - badgeTitleW / 2, badgeTitleY - badgeTitleH + 2.5, badgeTitleW, badgeTitleH);
-      ctx.strokeStyle = 'rgba(0, 229, 255, 0.55)';
-      ctx.lineWidth = 0.8;
-      ctx.strokeRect(INTERNAL_WIDTH / 2 - badgeTitleW / 2, badgeTitleY - badgeTitleH + 2.5, badgeTitleW, badgeTitleH);
+      // Nome temático de acordo com a marca/modelo, limpo abaixo dos pneus (sem caixa e sem [13/20])
+      const nameY = bY + (touchSafe ? 53 : 59);
+      const cid = String(car.id || '').toLowerCase();
+      let brandAccent = '#F59E0B';
+      let brandText = '#F8FAFC';
+      let brandFont = touchSafe ? 'italic 900 8.5px "Segoe UI", Arial, sans-serif' : 'italic 900 9.8px "Segoe UI", Arial, sans-serif';
+      if (cid === 'uno' || cid === 'palio' || cid === 'mobi') {
+        brandAccent = '#EF4444'; brandText = '#FFFFFF';
+      } else if (cid === 'fusca' || cid === 'gol' || cid === 'brasilia' || cid === 'santana' || cid === 'kombi') {
+        brandAccent = '#38BDF8'; brandText = '#E0F2FE';
+        brandFont = touchSafe ? '900 8.2px "Segoe UI", Arial, sans-serif' : '900 9.4px "Segoe UI", Arial, sans-serif';
+      } else if (cid === 'opala' || cid === 'chevette' || cid === 'corsa' || cid === 'celta' || cid === 'onix') {
+        brandAccent = '#FACC15'; brandText = '#FEF08A';
+      } else if (cid === 'ka' || cid === 'focus' || cid === 'rural') {
+        brandAccent = '#3B82F6'; brandText = '#DBEAFE';
+      } else if (cid === 'kwid' || cid === 'sandero') {
+        brandAccent = '#FBBF24'; brandText = '#FFFFFF';
+      } else if (cid === 'peugeot') {
+        brandAccent = '#60A5FA'; brandText = '#F8FAFC';
+      }
 
-      ctx.fillStyle = '#FFD700';
-      ctx.font = touchSafe ? 'bold 6.8px monospace' : 'bold 7.8px monospace';
       ctx.textAlign = 'center';
-      ctx.fillText(`[ ${carIdxNum} / 20 ]  ${car.name}`, INTERNAL_WIDTH / 2, badgeTitleY);
+      ctx.textBaseline = 'middle';
+      ctx.font = brandFont;
+      const nameW = ctx.measureText(car.name).width;
+      // Sombra + texto temático
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.65)';
+      ctx.fillText(car.name, INTERNAL_WIDTH / 2 + 0.8, nameY + 0.8);
+      ctx.fillStyle = brandText;
+      ctx.fillText(car.name, INTERNAL_WIDTH / 2, nameY);
+      // Filete esportivo temático embaixo do nome
+      const lineW = Math.min(bW - 40, nameW + 24);
+      const lineGrad = ctx.createLinearGradient(INTERNAL_WIDTH / 2 - lineW / 2, 0, INTERNAL_WIDTH / 2 + lineW / 2, 0);
+      lineGrad.addColorStop(0, 'rgba(0,0,0,0)');
+      lineGrad.addColorStop(0.5, brandAccent);
+      lineGrad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = lineGrad;
+      ctx.fillRect(INTERNAL_WIDTH / 2 - lineW / 2, nameY + 6.2, lineW, 1.4);
 
       // Barras de estatísticas dinâmicas (Ficha Técnica: 4 Atributos)
       const statW = Math.floor((bW - 32) / 4);
@@ -1539,36 +1559,16 @@
       const blink = Math.floor(now / 380) % 2 === 0;
 
       // BOTÃO ◀ VOLTAR
-      const btnB = L.btnBack;
-      if (btnB) {
-        const backGrad = ctx.createLinearGradient(btnB.x, btnB.y, btnB.x, btnB.y + btnB.h);
-        backGrad.addColorStop(0, '#2C3E50');
-        backGrad.addColorStop(1, '#1A252F');
-        ctx.fillStyle = backGrad;
-        ctx.fillRect(btnB.x, btnB.y, btnB.w, btnB.h);
-        ctx.strokeStyle = '#E74C3C';
-        ctx.lineWidth = 1.2;
-        ctx.strokeRect(btnB.x, btnB.y, btnB.w, btnB.h);
-        ctx.fillStyle = '#ECF0F1';
-        ctx.font = touchSafe ? 'bold 7.8px monospace' : 'bold 8.8px monospace';
-        ctx.fillText('◀ VOLTAR [B]', btnB.x + btnB.w / 2, btnB.y + btnB.h / 2 + 3);
-      }
+      this._drawNeoButton(ctx, L.btnBack, '◀ VOLTAR', {
+        variant: 'danger',
+        font: touchSafe ? 'italic bold 7.2px "Segoe UI", Arial, sans-serif' : 'italic bold 8.0px "Segoe UI", Arial, sans-serif'
+      });
 
       // BOTÃO ESCOLHER COR ▶
-      const btnC = L.btnConfirm;
-      if (btnC) {
-        const confirmGrad = ctx.createLinearGradient(btnC.x, btnC.y, btnC.x, btnC.y + btnC.h);
-        confirmGrad.addColorStop(0, blink ? '#00E5FF' : '#00B0FF');
-        confirmGrad.addColorStop(1, blink ? '#0091EA' : '#005F9E');
-        ctx.fillStyle = confirmGrad;
-        ctx.fillRect(btnC.x, btnC.y, btnC.w, btnC.h);
-        ctx.strokeStyle = blink ? '#FFFFFF' : '#FFD700';
-        ctx.lineWidth = 1.3;
-        ctx.strokeRect(btnC.x, btnC.y, btnC.w, btnC.h);
-        ctx.fillStyle = '#060D1A';
-        ctx.font = touchSafe ? 'bold 7.8px monospace' : 'bold 8.8px monospace';
-        ctx.fillText('ESCOLHER COR [A] ▶', btnC.x + btnC.w / 2, btnC.y + btnC.h / 2 + 3);
-      }
+      this._drawNeoButton(ctx, L.btnConfirm, 'ESCOLHER COR ▶', {
+        variant: 'primary',
+        font: touchSafe ? 'italic bold 7.2px "Segoe UI", Arial, sans-serif' : 'italic bold 8.0px "Segoe UI", Arial, sans-serif'
+      });
 
       ctx.fillStyle = '#90A4AE';
       ctx.font = touchSafe ? '6.0px monospace' : '7.2px monospace';
@@ -1590,34 +1590,27 @@
       const touchSafe = L.touchSafe;
 
       // Fundo translúcido deixando a pista rolar suavemente atrás da garagem
-      ctx.fillStyle = 'rgba(6, 9, 18, 0.85)';
+      ctx.fillStyle = 'rgba(7, 11, 20, 0.85)';
       ctx.fillRect(0, 0, INTERNAL_WIDTH, INTERNAL_HEIGHT);
 
       ctx.save();
       ctx.textAlign = 'center';
-      ctx.fillStyle = '#00E5FF';
-      ctx.font = touchSafe ? 'bold 9px monospace' : 'bold 11px monospace';
-      ctx.fillText('GARAGEM LH44 — ESCOLHA A COR DA SUA MÁQUINA', INTERNAL_WIDTH / 2, touchSafe ? 11 : 12);
+      ctx.fillStyle = '#F8FAFC';
+      ctx.font = touchSafe ? 'italic 900 9.2px "Segoe UI", Arial, sans-serif' : 'italic 900 10.8px "Segoe UI", Arial, sans-serif';
+      ctx.fillText('GARAGEM LH44 — ESCOLHA A COR', INTERNAL_WIDTH / 2, touchSafe ? 11 : 12);
 
       const car = CAR_MODELS[this.selectedCarIndex];
       const color = CAR_COLORS[this.colorIndex];
       const now = performance.now();
       const { bW, bH, bX, bY, sw } = L;
 
-      // Card principal de personalização
-      const panelGrad = ctx.createLinearGradient(0, bY, 0, bY + bH);
-      panelGrad.addColorStop(0, 'rgba(16, 22, 36, 0.96)');
-      panelGrad.addColorStop(1, 'rgba(9, 13, 22, 0.98)');
-      ctx.fillStyle = panelGrad;
-      ctx.fillRect(bX, bY, bW, bH);
-      ctx.strokeStyle = '#00E5FF';
-      ctx.lineWidth = 1.2;
-      ctx.strokeRect(bX, bY, bW, bH);
+      // Card principal Neo-Arcade de personalização
+      this._drawNeoPanel(ctx, bX, bY, bW, bH, { selected: true, accent: '#F59E0B', cut: 6 });
 
       // Botões laterais ◀ ▶ de navegação de cor
-      const pulseX = Math.sin(now * 0.006) * 2;
-      ctx.fillStyle = '#00E5FF';
-      ctx.font = touchSafe ? 'bold 16px monospace' : 'bold 20px monospace';
+      const pulseX = Math.sin(now * 0.006) * 1.5;
+      ctx.fillStyle = '#38BDF8';
+      ctx.font = touchSafe ? 'bold 14px monospace' : 'bold 17px monospace';
       ctx.fillText('◀', bX - 14 - pulseX, bY + bH / 2 + 5);
       ctx.fillText('▶', bX + bW + 14 + pulseX, bY + bH / 2 + 5);
 
@@ -1712,41 +1705,16 @@
       const blink = Math.floor(now / 380) % 2 === 0;
 
       // BOTÃO ◀ VOLTAR AO CARRO
-      const btnB = L.btnBack;
-      if (btnB) {
-        const backGrad = ctx.createLinearGradient(btnB.x, btnB.y, btnB.x, btnB.y + btnB.h);
-        backGrad.addColorStop(0, '#2C3E50');
-        backGrad.addColorStop(1, '#1A252F');
-        ctx.fillStyle = backGrad;
-        ctx.fillRect(btnB.x, btnB.y, btnB.w, btnB.h);
-        ctx.strokeStyle = '#E74C3C';
-        ctx.lineWidth = 1.2;
-        ctx.strokeRect(btnB.x, btnB.y, btnB.w, btnB.h);
-        ctx.fillStyle = '#ECF0F1';
-        ctx.font = touchSafe ? 'bold 7.8px monospace' : 'bold 8.8px monospace';
-        ctx.fillText('◀ VOLTAR [B]', btnB.x + btnB.w / 2, btnB.y + btnB.h / 2 + 3);
-      }
+      this._drawNeoButton(ctx, L.btnBack, '◀ VOLTAR', {
+        variant: 'danger',
+        font: touchSafe ? 'italic bold 7.2px "Segoe UI", Arial, sans-serif' : 'italic bold 8.0px "Segoe UI", Arial, sans-serif'
+      });
 
       // BOTÃO CONFIRMAR COR ▶
-      const btnC = L.btnConfirm;
-      if (btnC) {
-        const confirmGrad = ctx.createLinearGradient(btnC.x, btnC.y, btnC.x, btnC.y + btnC.h);
-        if (this.colorConfirmReady) {
-          confirmGrad.addColorStop(0, blink ? '#00E676' : '#10B981');
-          confirmGrad.addColorStop(1, blink ? '#059669' : '#047857');
-        } else {
-          confirmGrad.addColorStop(0, blink ? '#00E5FF' : '#00B0FF');
-          confirmGrad.addColorStop(1, blink ? '#0091EA' : '#005F9E');
-        }
-        ctx.fillStyle = confirmGrad;
-        ctx.fillRect(btnC.x, btnC.y, btnC.w, btnC.h);
-        ctx.strokeStyle = this.colorConfirmReady ? '#FFFFFF' : (blink ? '#FFFFFF' : '#FFD700');
-        ctx.lineWidth = this.colorConfirmReady ? 1.8 : 1.3;
-        ctx.strokeRect(btnC.x, btnC.y, btnC.w, btnC.h);
-        ctx.fillStyle = '#060D1A';
-        ctx.font = touchSafe ? 'bold 7.2px monospace' : 'bold 8.0px monospace';
-        ctx.fillText(this.colorConfirmReady ? 'CONTINUAR [ENTER] ▶' : 'CONFIRMAR [A] ▶', btnC.x + btnC.w / 2, btnC.y + btnC.h / 2 + 3);
-      }
+      this._drawNeoButton(ctx, L.btnConfirm, this.colorConfirmReady ? 'CONTINUAR ▶' : 'CONFIRMAR COR ▶', {
+        variant: this.colorConfirmReady ? 'primary' : 'amber',
+        font: touchSafe ? 'italic bold 7.2px "Segoe UI", Arial, sans-serif' : 'italic bold 8.0px "Segoe UI", Arial, sans-serif'
+      });
 
       ctx.fillStyle = '#90A4AE';
       ctx.font = touchSafe ? '6.0px monospace' : '6.8px monospace';
@@ -1802,15 +1770,16 @@
       for (let k = 0; k < L.timeBtns.length; k++) {
         const b = L.timeBtns[k];
         const info = timeMeta[b.id];
-        const selected = !isDyn && (envParts.time === b.id);
+        const isSel = !isDyn && (envParts.time === b.id);
+        this._drawChamferPath(ctx, b.x, b.y, b.w, b.h, 2.5);
         ctx.fillStyle = isDyn
-          ? 'rgba(14, 22, 38, 0.55)'
-          : (selected ? (this.setupGroup === 0 ? '#FFD700' : 'rgba(255, 215, 0, 0.35)') : '#0E1626');
-        ctx.fillRect(b.x, b.y, b.w, b.h);
-        ctx.strokeStyle = selected ? '#FFFFFF' : (isDyn ? '#1E293B' : '#1E3A5F');
-        ctx.lineWidth = selected ? 1.6 : 1;
-        ctx.strokeRect(b.x, b.y, b.w, b.h);
-        ctx.fillStyle = isDyn ? '#64748B' : (selected ? (this.setupGroup === 0 ? '#041019' : '#FFFFFF') : '#CBD5E1');
+          ? 'rgba(15, 23, 42, 0.55)'
+          : (isSel ? (this.setupGroup === 0 ? '#F59E0B' : 'rgba(245, 158, 11, 0.28)') : 'rgba(15, 23, 42, 0.88)');
+        ctx.fill();
+        ctx.strokeStyle = isSel ? '#FEF3C7' : (isDyn ? '#1E293B' : 'rgba(148, 163, 184, 0.28)');
+        ctx.lineWidth = isSel ? 1.3 : 0.8;
+        ctx.stroke();
+        ctx.fillStyle = isDyn ? '#64748B' : (isSel ? (this.setupGroup === 0 ? '#090D16' : '#F8FAFC') : '#CBD5E1');
         ctx.font = touchSafe ? 'bold 6px monospace' : 'bold 6.8px monospace';
         ctx.fillText(`${info.icon} ${info.label}`, b.x + b.w / 2, b.y + b.h / 2 + 2.3);
       }
@@ -1830,15 +1799,16 @@
       for (let k = 0; k < L.weatherBtns.length; k++) {
         const b = L.weatherBtns[k];
         const info = weatherMeta[b.id];
-        const selected = !isDyn && (envParts.weather === b.id);
+        const isSelW = !isDyn && (envParts.weather === b.id);
+        this._drawChamferPath(ctx, b.x, b.y, b.w, b.h, 2.5);
         ctx.fillStyle = isDyn
-          ? 'rgba(14, 22, 38, 0.55)'
-          : (selected ? (this.setupGroup === 1 ? '#FFD700' : 'rgba(255, 215, 0, 0.35)') : '#0E1626');
-        ctx.fillRect(b.x, b.y, b.w, b.h);
-        ctx.strokeStyle = selected ? '#FFFFFF' : (isDyn ? '#1E293B' : '#1E3A5F');
-        ctx.lineWidth = selected ? 1.6 : 1;
-        ctx.strokeRect(b.x, b.y, b.w, b.h);
-        ctx.fillStyle = isDyn ? '#64748B' : (selected ? (this.setupGroup === 1 ? '#041019' : '#FFFFFF') : '#CBD5E1');
+          ? 'rgba(15, 23, 42, 0.55)'
+          : (isSelW ? (this.setupGroup === 1 ? '#F59E0B' : 'rgba(245, 158, 11, 0.28)') : 'rgba(15, 23, 42, 0.88)');
+        ctx.fill();
+        ctx.strokeStyle = isSelW ? '#FEF3C7' : (isDyn ? '#1E293B' : 'rgba(148, 163, 184, 0.28)');
+        ctx.lineWidth = isSelW ? 1.3 : 0.8;
+        ctx.stroke();
+        ctx.fillStyle = isDyn ? '#64748B' : (isSelW ? (this.setupGroup === 1 ? '#090D16' : '#F8FAFC') : '#CBD5E1');
         ctx.font = touchSafe ? 'bold 6px monospace' : 'bold 6.8px monospace';
         ctx.fillText(`${info.icon} ${info.label}`, b.x + b.w / 2, b.y + b.h / 2 + 2.3);
       }
@@ -2013,55 +1983,33 @@
         ctx.fillText(`🏁 SEU GRID: P20 | AO SEU LADO (P19): ${m19} | À FRENTE (P18): ${m18}`, INTERNAL_WIDTH / 2, gY + gH / 2 + 2.0);
       }
 
-      // Botões ◀ VOLTAR, ⏱ QUALY e ▶ INICIAR CORRIDA
-      const blink = Math.floor(now / 350) % 2 === 0;
+      // Botões ◀ VOLTAR, ⏱ QUALY e ▶ CONFIRMAR (Neo-Arcade)
       const activeAct = (this.setupGroup === 4) ? (this.setupActionIdx !== undefined ? this.setupActionIdx : 2) : -1;
-      const btnB = L.btnBack;
-      if (btnB) {
-        const isFoc = (activeAct === 0);
-        const backGrad = ctx.createLinearGradient(btnB.x, btnB.y, btnB.x, btnB.y + btnB.h);
-        backGrad.addColorStop(0, isFoc ? '#475569' : '#2C3E50');
-        backGrad.addColorStop(1, isFoc ? '#334155' : '#1A252F');
-        ctx.fillStyle = backGrad;
-        ctx.fillRect(btnB.x, btnB.y, btnB.w, btnB.h);
-        ctx.strokeStyle = isFoc ? '#FFFFFF' : '#E74C3C';
-        ctx.lineWidth = isFoc ? 2.0 : 1.2;
-        ctx.strokeRect(btnB.x, btnB.y, btnB.w, btnB.h);
-        ctx.fillStyle = '#ECF0F1';
-        ctx.font = touchSafe ? 'bold 7.2px monospace' : 'bold 8px monospace';
-        ctx.fillText('◀ VOLTAR', btnB.x + btnB.w / 2, btnB.y + btnB.h / 2 + 2.8);
+      if (L.btnBack) {
+        this._drawNeoButton(ctx, L.btnBack, '◀ VOLTAR', {
+          variant: 'danger',
+          border: (activeAct === 0) ? '#FFFFFF' : undefined,
+          lineWidth: (activeAct === 0) ? 1.8 : 1.1,
+          font: touchSafe ? 'italic bold 7.0px "Segoe UI", Arial, sans-serif' : 'italic bold 7.6px "Segoe UI", Arial, sans-serif'
+        });
       }
 
-      const btnQ = L.qualyBtn;
-      if (btnQ) {
-        const isFoc = (activeAct === 1);
-        const qGrad = ctx.createLinearGradient(btnQ.x, btnQ.y, btnQ.x, btnQ.y + btnQ.h);
-        qGrad.addColorStop(0, isFoc ? '#FDE047' : '#F59E0B');
-        qGrad.addColorStop(1, isFoc ? '#D97706' : '#B45309');
-        ctx.fillStyle = qGrad;
-        ctx.fillRect(btnQ.x, btnQ.y, btnQ.w, btnQ.h);
-        ctx.strokeStyle = isFoc ? '#FFFFFF' : '#FDE047';
-        ctx.lineWidth = isFoc ? 2.0 : 1.2;
-        ctx.strokeRect(btnQ.x, btnQ.y, btnQ.w, btnQ.h);
-        ctx.fillStyle = '#060D1A';
-        ctx.font = touchSafe ? 'bold 6.8px monospace' : 'bold 7.6px monospace';
-        ctx.fillText(this.qualifiedGridPos > 0 ? '⏱ REFAZER QUALY' : '⏱ QUALY (1 VOLTA)', btnQ.x + btnQ.w / 2, btnQ.y + btnQ.h / 2 + 2.6);
+      if (L.qualyBtn) {
+        this._drawNeoButton(ctx, L.qualyBtn, this.qualifiedGridPos > 0 ? '⏱ REFAZER QUALY' : '⏱ QUALY (1 VOLTA)', {
+          variant: 'amber',
+          border: (activeAct === 1) ? '#FFFFFF' : undefined,
+          lineWidth: (activeAct === 1) ? 1.8 : 1.1,
+          font: touchSafe ? 'italic bold 6.6px "Segoe UI", Arial, sans-serif' : 'italic bold 7.2px "Segoe UI", Arial, sans-serif'
+        });
       }
 
-      const btnS = L.startBtn;
-      if (btnS) {
-        const isFoc = (activeAct === 2);
-        const btnGrad = ctx.createLinearGradient(btnS.x, btnS.y, btnS.x, btnS.y + btnS.h);
-        btnGrad.addColorStop(0, (isFoc || blink) ? '#00E5FF' : '#00B0FF');
-        btnGrad.addColorStop(1, (isFoc || blink) ? '#0091EA' : '#005F9E');
-        ctx.fillStyle = btnGrad;
-        ctx.fillRect(btnS.x, btnS.y, btnS.w, btnS.h);
-        ctx.strokeStyle = isFoc ? '#FFFFFF' : (blink ? '#FFFFFF' : '#FFD700');
-        ctx.lineWidth = isFoc ? 2.0 : 1.4;
-        ctx.strokeRect(btnS.x, btnS.y, btnS.w, btnS.h);
-        ctx.fillStyle = '#060D1A';
-        ctx.font = touchSafe ? 'bold 8px monospace' : 'bold 9.5px monospace';
-        ctx.fillText('CONFIRMAR [A] ▶', btnS.x + btnS.w / 2, btnS.y + btnS.h / 2 + 3);
+      if (L.startBtn) {
+        this._drawNeoButton(ctx, L.startBtn, 'INICIAR CORRIDA ▶', {
+          variant: 'primary',
+          border: (activeAct === 2) ? '#FFFFFF' : undefined,
+          lineWidth: (activeAct === 2) ? 1.8 : 1.2,
+          font: touchSafe ? 'italic bold 7.4px "Segoe UI", Arial, sans-serif' : 'italic bold 8.2px "Segoe UI", Arial, sans-serif'
+        });
       }
 
       ctx.fillStyle = '#90A4AE';
@@ -2195,23 +2143,19 @@
         return;
       }
 
-      // 2. PAINEL PRINCIPAL DE PAUSA
+      // 2. PAINEL PRINCIPAL DE PAUSA NEO-ARCADE
       const pW = touchSafe ? 226 : 242;
       const pH = 126;
       const pX = Math.round(cx - pW / 2);
       const pY = 34;
 
-      ctx.fillStyle = 'rgba(12, 18, 28, 0.96)';
-      ctx.fillRect(pX, pY, pW, pH);
-      ctx.strokeStyle = '#FFD700';
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(pX, pY, pW, pH);
+      this._drawNeoPanel(ctx, pX, pY, pW, pH, { selected: true, accent: '#F59E0B', cut: 6 });
 
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = '#FFD700';
-      ctx.font = 'bold 12.5px monospace';
-      ctx.fillText('⏸ CORRIDA PAUSADA', cx, pY + 16);
+      ctx.fillStyle = '#F8FAFC';
+      ctx.font = 'italic 900 11.5px "Segoe UI", Arial, sans-serif';
+      ctx.fillText('CORRIDA PAUSADA', cx, pY + 16);
 
       const btnW = pW - 28;
       const btnH = 17;
@@ -2220,28 +2164,28 @@
       const gapY = 21;
 
       const items = [
-        { label: '▶ CONTINUAR', color: '#0284C7', border: '#38BDF8' },
-        { label: '🔄 REINICIAR CORRIDA', color: '#B45309', border: '#F59E0B' },
-        { label: '⚙ CONFIGURAÇÕES', color: '#475569', border: '#94A3B8' },
-        { label: '🚪 SAIR DA CORRIDA', color: '#BE123C', border: '#FB7185' }
+        { label: '▶ CONTINUAR', variant: 'accent' },
+        { label: '↻ REINICIAR CORRIDA', variant: 'amber' },
+        { label: '⚙ CONFIGURAÇÕES', variant: 'neutral' },
+        { label: '✕ SAIR DA CORRIDA', variant: 'danger' }
       ];
 
       for (let i = 0; i < 4; i++) {
         const bY = startY + i * gapY;
         const isSel = (this.pauseMenuIndex === i);
         const it = items[i];
-
-        ctx.fillStyle = isSel ? it.color : '#162235';
-        ctx.fillRect(btnX, bY, btnW, btnH);
-        ctx.strokeStyle = isSel ? '#FFFFFF' : it.border;
-        ctx.lineWidth = isSel ? 1.5 : 0.8;
-        ctx.strokeRect(btnX, bY, btnW, btnH);
-
-        ctx.fillStyle = '#FFFFFF';
-        ctx.font = 'bold 8.5px monospace';
-        const prefix = isSel ? '► ' : '';
-        const suffix = isSel ? ' ◄' : '';
-        ctx.fillText(prefix + it.label + suffix, cx, bY + btnH / 2);
+        this._drawNeoButton(
+          ctx,
+          { x: btnX, y: bY, w: btnW, h: btnH },
+          (isSel ? '► ' : '') + it.label + (isSel ? ' ◄' : ''),
+          {
+            variant: isSel ? it.variant : 'neutral',
+            border: isSel ? '#F8FAFC' : undefined,
+            lineWidth: isSel ? 1.4 : 0.8,
+            font: 'italic bold 8.0px "Segoe UI", Arial, sans-serif',
+            cut: 3.5
+          }
+        );
       }
 
       ctx.fillStyle = '#94A3B8';
@@ -2411,19 +2355,10 @@
         }
       }
 
-      const bW = 80;
-      const bH = 17;
-      const bX = Math.round(cx - bW / 2);
-      const bY = 178;
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#1E293B';
-      ctx.fillRect(bX, bY, bW, bH);
-      ctx.strokeStyle = '#475569';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(bX, bY, bW, bH);
-      ctx.fillStyle = '#E2E8F0';
-      ctx.font = 'bold 7.5px monospace';
-      ctx.fillText('↩ VOLTAR', cx, bY + bH / 2);
+      this._drawNeoButton(ctx, { x: Math.round(cx - 40), y: 178, w: 80, h: 17 }, '◀ VOLTAR', {
+        variant: 'danger',
+        font: 'italic bold 7.2px "Segoe UI", Arial, sans-serif'
+      });
 
       ctx.fillStyle = '#94A3B8';
       ctx.font = '6px monospace';
@@ -2632,11 +2567,7 @@
           : `🗺️ CONQUISTA REGIONAL: ${wonRegions.length}/5 REGIÕES VENCIDAS`;
         ctx.fillText(regLabel, INTERNAL_WIDTH / 2, 32);
       }
-      ctx.fillStyle = 'rgba(12, 18, 30, 0.94)';
-      ctx.fillRect(boxX, boxY, boxW, boxH);
-      ctx.strokeStyle = 'rgba(0, 229, 255, 0.45)';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(boxX, boxY, boxW, boxH);
+      this._drawNeoPanel(ctx, boxX, boxY, boxW, boxH, { selected: true, accent: '#F59E0B', cut: 5 });
 
       if (!list || list.length === 0) {
         ctx.fillStyle = '#94A3B8';
@@ -3293,38 +3224,16 @@
         const isSelected = (this.selectedDiffIndex === item.id);
         const { x, y, w, h } = item.box;
 
-        const cardGrad = ctx.createLinearGradient(x, y, x, y + h);
-        if (isSelected) {
-          cardGrad.addColorStop(0, 'rgba(18, 30, 52, 0.96)');
-          cardGrad.addColorStop(1, 'rgba(10, 16, 30, 0.98)');
-        } else {
-          cardGrad.addColorStop(0, 'rgba(12, 16, 26, 0.88)');
-          cardGrad.addColorStop(1, 'rgba(6, 9, 16, 0.92)');
-        }
-        ctx.fillStyle = cardGrad;
-        ctx.fillRect(x, y, w, h);
-
-        if (isSelected) {
-          const pulse = (Math.sin(now / 140) + 1) * 0.5;
-          ctx.strokeStyle = item.color;
-          ctx.lineWidth = 2.2;
-          ctx.strokeRect(x, y, w, h);
-          ctx.strokeStyle = `rgba(255, 255, 255, ${0.4 + pulse * 0.4})`;
-          ctx.lineWidth = 1;
-          ctx.strokeRect(x + 2, y + 2, w - 4, h - 4);
-        } else {
-          ctx.strokeStyle = 'rgba(70, 90, 120, 0.45)';
-          ctx.lineWidth = 1;
-          ctx.strokeRect(x, y, w, h);
-        }
+        this._drawNeoPanel(ctx, x, y, w, h, { selected: isSelected, accent: item.color, cut: 5 });
 
         const badgeW = touchSafe ? 90 : 100;
         const badgeH = touchSafe ? 11 : 12;
         const badgeX = x + Math.round((w - badgeW) / 2);
-        const badgeY = y + 7;
-        ctx.fillStyle = isSelected ? item.color : 'rgba(70, 90, 120, 0.5)';
-        ctx.fillRect(badgeX, badgeY, badgeW, badgeH);
-        ctx.fillStyle = isSelected ? '#0A0F1A' : '#CFD8DC';
+        const badgeY = y + 8;
+        this._drawChamferPath(ctx, badgeX, badgeY, badgeW, badgeH, 2.5);
+        ctx.fillStyle = isSelected ? item.color : 'rgba(148, 163, 184, 0.2)';
+        ctx.fill();
+        ctx.fillStyle = isSelected ? '#090D16' : '#CBD5E1';
         ctx.font = 'bold 6.2px monospace';
         ctx.textAlign = 'center';
         ctx.fillText(item.badge, badgeX + badgeW / 2, badgeY + badgeH - 3);
@@ -3346,32 +3255,15 @@
         }
       }
 
-      // BOTÃO ◀ VOLTAR
-      const bB = L.btnBack;
-      ctx.fillStyle = 'rgba(20, 28, 44, 0.92)';
-      ctx.fillRect(bB.x, bB.y, bB.w, bB.h);
-      ctx.strokeStyle = '#546E7A';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(bB.x, bB.y, bB.w, bB.h);
-      ctx.fillStyle = '#CFD8DC';
-      ctx.font = 'bold 7.5px monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText('◀ VOLTAR', bB.x + bB.w / 2, bB.y + bB.h / 2 + 2.5);
-
-      // BOTÃO CONTINUAR ▶
-      const bC = L.btnConfirm;
-      const confirmGrad = ctx.createLinearGradient(bC.x, bC.y, bC.x, bC.y + bC.h);
-      confirmGrad.addColorStop(0, '#FFD700');
-      confirmGrad.addColorStop(1, '#FF8F00');
-      ctx.fillStyle = confirmGrad;
-      ctx.fillRect(bC.x, bC.y, bC.w, bC.h);
-      ctx.strokeStyle = '#FFE082';
-      ctx.lineWidth = 1.2;
-      ctx.strokeRect(bC.x, bC.y, bC.w, bC.h);
-      ctx.fillStyle = '#0A0F1A';
-      ctx.font = 'bold 8px monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText('CONTINUAR ▶', bC.x + bC.w / 2, bC.y + bC.h / 2 + 2.5);
+      // BOTÕES PADRONIZADOS: VOLTAR e CONTINUAR
+      this._drawNeoButton(ctx, L.btnBack, '◀ VOLTAR', {
+        variant: 'danger',
+        font: 'italic bold 7.4px "Segoe UI", Arial, sans-serif'
+      });
+      this._drawNeoButton(ctx, L.btnConfirm, 'CONTINUAR ▶', {
+        variant: 'amber',
+        font: 'italic bold 7.8px "Segoe UI", Arial, sans-serif'
+      });
 
       ctx.restore();
     }
@@ -3742,30 +3634,25 @@
           btnTextColor = '#64748B';
         }
 
-        ctx.fillStyle = btnBg;
-        ctx.fillRect(btnX, btnY, btnW, btnH);
-        ctx.strokeStyle = isSel ? '#FFD700' : (canAfford ? '#38BDF8' : '#475569');
-        ctx.lineWidth = 1;
-        ctx.strokeRect(btnX, btnY, btnW, btnH);
-
-        ctx.textAlign = 'center';
-        ctx.fillStyle = btnTextColor;
-        ctx.font = 'bold 7px monospace';
-        ctx.fillText(btnText, btnX + btnW / 2, btnY + btnH / 2);
+        this._drawNeoButton(ctx, { x: btnX, y: btnY, w: btnW, h: btnH }, btnText, {
+          variant: canAfford ? (isSel ? 'amber' : 'accent') : 'neutral',
+          border: isSel ? '#FACC15' : (canAfford ? '#38BDF8' : '#475569'),
+          textCol: btnTextColor,
+          font: 'bold 6.8px monospace',
+          cut: 2.5
+        });
       }
 
       // Botão de Avançar Etapa
       const isNextSel = (this.selectedUpgradeIndex === 3);
       const nBtn = layout.nextBtn;
-      ctx.fillStyle = isNextSel ? '#FFD700' : 'rgba(2, 132, 199, 0.85)';
-      ctx.fillRect(nBtn.x, nBtn.y, nBtn.w, nBtn.h);
-      ctx.strokeStyle = isNextSel ? '#FFFFFF' : '#38BDF8';
-      ctx.lineWidth = isNextSel ? 1.5 : 1.0;
-      ctx.strokeRect(nBtn.x, nBtn.y, nBtn.w, nBtn.h);
-
-      ctx.fillStyle = isNextSel ? '#100500' : '#FFFFFF';
-      ctx.font = 'bold 8.2px monospace';
-      ctx.fillText('➔ AVANÇAR PARA A PRÓXIMA ETAPA', nBtn.x + nBtn.w / 2, nBtn.y + nBtn.h / 2);
+      this._drawNeoButton(ctx, nBtn, 'AVANÇAR PARA A PRÓXIMA ETAPA ▶', {
+        variant: isNextSel ? 'amber' : 'primary',
+        border: isNextSel ? '#FFFFFF' : undefined,
+        lineWidth: isNextSel ? 1.5 : 1.1,
+        font: 'italic bold 7.8px "Segoe UI", Arial, sans-serif',
+        cut: 3.5
+      });
 
       // Rodapé instrucional
       ctx.fillStyle = '#94A3B8';
@@ -3808,6 +3695,109 @@
       }
     }
 
+    _renderEndingRoad25D(ctx, horizonY, t, opts = {}) {
+      const roadCenter = INTERNAL_WIDTH / 2;
+      const roadH = INTERNAL_HEIGHT - horizonY;
+      const grassLight = opts.grassLight || '#102A1D';
+      const grassDark = opts.grassDark || '#0A1C13';
+      const roadLight = opts.roadLight || '#222938';
+      const roadDark = opts.roadDark || '#1A202D';
+      const curbLight = opts.curbLight || '#FFFFFF';
+      const curbDark = opts.curbDark || '#EF4444';
+      const laneCol = opts.laneCol || '#FFD700';
+      const speed = opts.speed || 10.5;
+      const showPoles = opts.showPoles !== false;
+
+      // Fundo base do terreno abaixo do horizonte
+      ctx.fillStyle = grassDark;
+      ctx.fillRect(0, horizonY, INTERNAL_WIDTH, roadH + 2);
+
+      // Faixas reais em perspectiva 1/z (idênticas ao motor da pista!)
+      const totalSlices = 28;
+      const zNear = 1.0;
+      const zFar = 22.0;
+      const scrollZ = (t * speed) % 2.0;
+
+      const drawTrap = (x1L, x1R, y1, x2L, x2R, y2, col) => {
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.moveTo(x1L, y1);
+        ctx.lineTo(x1R, y1);
+        ctx.lineTo(x2R, y2);
+        ctx.lineTo(x2L, y2);
+        ctx.closePath();
+        ctx.fill();
+      };
+
+      const zStep = (zFar - zNear) / totalSlices;
+      const polesToDraw = [];
+
+      for (let i = totalSlices - 1; i >= 0; i--) {
+        const z1 = zNear + i * zStep;
+        const z2 = z1 + zStep;
+        // Profundidade invertida para projetar de horizonY até INTERNAL_HEIGHT
+        const p1 = (zNear / z1);
+        const p2 = (zNear / z2);
+        const y1 = horizonY + p1 * roadH;
+        const y2 = horizonY + p2 * roadH;
+
+        // Índice contínuo de segmento para alternância perfeita de cores
+        const segFloat = (z1 + scrollZ * 1.4);
+        const isAlt = (Math.floor(segFloat * 1.15) % 2 === 0);
+
+        const halfW1 = 15 + p1 * 168;
+        const halfW2 = 15 + p2 * 168;
+        const curbW1 = 2.2 + p1 * 16;
+        const curbW2 = 2.2 + p2 * 16;
+
+        // Grama/terreno alternado em perspectiva
+        if (isAlt) {
+          ctx.fillStyle = grassLight;
+          ctx.fillRect(0, y2, INTERNAL_WIDTH, Math.max(1, y1 - y2 + 0.6));
+        }
+
+        // Asfalto contínuo
+        drawTrap(roadCenter - halfW2, roadCenter + halfW2, y2, roadCenter - halfW1, roadCenter + halfW1, y1 + 0.5, isAlt ? roadLight : roadDark);
+
+        // Zebras laterais contínuas sem vãos
+        const cCol = isAlt ? curbDark : curbLight;
+        drawTrap(roadCenter - halfW2 - curbW2, roadCenter - halfW2, y2, roadCenter - halfW1 - curbW1, roadCenter - halfW1, y1 + 0.5, cCol);
+        drawTrap(roadCenter + halfW2, roadCenter + halfW2 + curbW2, y2, roadCenter + halfW1, roadCenter + halfW1 + curbW1, y1 + 0.5, cCol);
+
+        // Bordas brancas internas e faixa central tracejada em perspectiva
+        const edgeW1 = 0.7 + p1 * 2.4;
+        const edgeW2 = 0.7 + p2 * 2.4;
+        drawTrap(roadCenter - halfW2 + edgeW2 * 0.5, roadCenter - halfW2 + edgeW2 * 1.5, y2, roadCenter - halfW1 + edgeW1 * 0.5, roadCenter - halfW1 + edgeW1 * 1.5, y1 + 0.5, 'rgba(255,255,255,0.45)');
+        drawTrap(roadCenter + halfW2 - edgeW2 * 1.5, roadCenter + halfW2 - edgeW2 * 0.5, y2, roadCenter + halfW1 - edgeW1 * 1.5, roadCenter + halfW1 - edgeW1 * 0.5, y1 + 0.5, 'rgba(255,255,255,0.45)');
+
+        if (isAlt) {
+          const laneW1 = 0.8 + p1 * 3.0;
+          const laneW2 = 0.8 + p2 * 3.0;
+          drawTrap(roadCenter - laneW2 * 0.5, roadCenter + laneW2 * 0.5, y2, roadCenter - laneW1 * 0.5, roadCenter + laneW1 * 0.5, y1 + 0.5, laneCol);
+        }
+
+        if (showPoles && (Math.floor(segFloat * 1.15) % 4 === 0) && (segFloat * 1.15 - Math.floor(segFloat * 1.15) < 0.28) && p1 > 0.08) {
+          polesToDraw.push({ xL: roadCenter - halfW1 - curbW1 * 1.5, xR: roadCenter + halfW1 + curbW1 * 1.5, y: y1, scale: p1 });
+        }
+      }
+
+      // Postes iluminados comemorativos nas laterais
+      if (showPoles && polesToDraw.length > 0) {
+        for (let i = 0; i < polesToDraw.length; i++) {
+          const pl = polesToDraw[i];
+          const ph = 8 + pl.scale * 44;
+          const pw = Math.max(0.8, 0.8 + pl.scale * 2.2);
+          ctx.fillStyle = '#475569';
+          ctx.fillRect(pl.xL - pw * 0.5, pl.y - ph, pw, ph);
+          ctx.fillRect(pl.xR - pw * 0.5, pl.y - ph, pw, ph);
+          // Luminária com brilho
+          ctx.fillStyle = '#FEF08A';
+          ctx.fillRect(pl.xL - pw * 0.5, pl.y - ph, pw * 2.6, pw * 0.9);
+          ctx.fillRect(pl.xR - pw * 2.1, pl.y - ph, pw * 2.6, pw * 0.9);
+        }
+      }
+    }
+
     renderEndingScene(ctx) {
       const touchSafe = this.input.touchControlsVisible;
       const rank = this.endingRank || 1;
@@ -3839,43 +3829,29 @@
           ctx.globalAlpha = 1.0;
         }
 
-        // Pista comemorativa em PERSPECTIVA 3D FRONTAL (Opção A)
-        const roadHorizonY = 136;
-        const roadCenter = INTERNAL_WIDTH / 2;
-
-        // Asfalto da pista em trapézio frontal
-        ctx.fillStyle = '#151822';
-        ctx.beginPath();
-        ctx.moveTo(roadCenter - 18, roadHorizonY);
-        ctx.lineTo(roadCenter + 18, roadHorizonY);
-        ctx.lineTo(roadCenter + 185, INTERNAL_HEIGHT);
-        ctx.lineTo(roadCenter - 185, INTERNAL_HEIGHT);
-        ctx.closePath();
-        ctx.fill();
-
-        // Zebras laterais em perspectiva
-        const curbAnim = (t * 70) % 18;
-        for (let dy = roadHorizonY + curbAnim; dy < INTERNAL_HEIGHT; dy += 14) {
-          const pr = (dy - roadHorizonY) / (INTERNAL_HEIGHT - roadHorizonY);
-          const halfW = 18 + pr * 167;
-          const curbW = 4 + pr * 14;
-          const isRed = Math.floor((dy - curbAnim) / 14) % 2 === 0;
-          ctx.fillStyle = isRed ? '#FF1744' : '#FFFFFF';
-          ctx.fillRect(roadCenter - halfW - curbW, dy, curbW, 10 * pr + 2);
-          ctx.fillRect(roadCenter + halfW, dy, curbW, 10 * pr + 2);
+        // Pista comemorativa em PERSPECTIVA 2.5D REAL
+        const roadHorizonY = 140;
+        // Silhueta distante de cidade comemorativa sobre o horizonte
+        ctx.fillStyle = '#0D1326';
+        for (let bx = 6; bx < INTERNAL_WIDTH; bx += 22) {
+          const bh = 8 + ((bx * 7) % 16);
+          ctx.fillRect(bx, roadHorizonY - bh, 14, bh);
+          ctx.fillStyle = 'rgba(253, 224, 71, 0.35)';
+          ctx.fillRect(bx + 3, roadHorizonY - bh + 3, 3, 2);
+          ctx.fillRect(bx + 8, roadHorizonY - bh + 7, 3, 2);
+          ctx.fillStyle = '#0D1326';
         }
-
-        // Faixas centrais tracejadas correndo suavemente em direção à tela
-        const dashAnim = (t * 60) % 20;
-        ctx.strokeStyle = '#FFD700';
-        for (let dy = roadHorizonY + dashAnim; dy < INTERNAL_HEIGHT; dy += 18) {
-          const pr = (dy - roadHorizonY) / (INTERNAL_HEIGHT - roadHorizonY);
-          ctx.lineWidth = 1.5 + pr * 2.5;
-          ctx.beginPath();
-          ctx.moveTo(roadCenter, dy);
-          ctx.lineTo(roadCenter, dy + 6 + pr * 8);
-          ctx.stroke();
-        }
+        this._renderEndingRoad25D(ctx, roadHorizonY, t, {
+          grassLight: '#102C1E',
+          grassDark: '#091B12',
+          roadLight: '#212736',
+          roadDark: '#181D29',
+          curbLight: '#F8FAFC',
+          curbDark: '#EF4444',
+          laneCol: '#FFD700',
+          speed: 11.5,
+          showPoles: true
+        });
 
         this.renderConfetti(ctx);
 
@@ -3935,29 +3911,19 @@
         ctx.fillStyle = bgGrad;
         ctx.fillRect(0, 0, INTERNAL_WIDTH, INTERNAL_HEIGHT);
 
-        // Pista em perspectiva 3D frontal (Opção A)
-        const roadHorizonY = 136;
-        const roadCenter = INTERNAL_WIDTH / 2;
-        ctx.fillStyle = '#151822';
-        ctx.beginPath();
-        ctx.moveTo(roadCenter - 18, roadHorizonY);
-        ctx.lineTo(roadCenter + 18, roadHorizonY);
-        ctx.lineTo(roadCenter + 185, INTERNAL_HEIGHT);
-        ctx.lineTo(roadCenter - 185, INTERNAL_HEIGHT);
-        ctx.closePath();
-        ctx.fill();
-
-        // Faixas centrais em perspectiva
-        const dashAnim = (t * 50) % 20;
-        ctx.strokeStyle = '#00E5FF';
-        for (let dy = roadHorizonY + dashAnim; dy < INTERNAL_HEIGHT; dy += 18) {
-          const pr = (dy - roadHorizonY) / (INTERNAL_HEIGHT - roadHorizonY);
-          ctx.lineWidth = 1.5 + pr * 2.2;
-          ctx.beginPath();
-          ctx.moveTo(roadCenter, dy);
-          ctx.lineTo(roadCenter, dy + 6 + pr * 7);
-          ctx.stroke();
-        }
+        // Pista em perspectiva 2.5D real (Pódio 2º/3º)
+        const roadHorizonY = 140;
+        this._renderEndingRoad25D(ctx, roadHorizonY, t, {
+          grassLight: '#122B24',
+          grassDark: '#0B1D18',
+          roadLight: '#222836',
+          roadDark: '#191E2B',
+          curbLight: '#F8FAFC',
+          curbDark: '#0284C7',
+          laneCol: '#00E5FF',
+          speed: 9.0,
+          showPoles: true
+        });
 
         this.renderConfetti(ctx);
 
@@ -4032,24 +3998,17 @@
         ctx.closePath();
         ctx.fill();
 
-        ctx.fillStyle = '#151821';
-        ctx.beginPath();
-        ctx.moveTo(sunX - 12, 130);
-        ctx.lineTo(sunX + 12, 130);
-        ctx.lineTo(INTERNAL_WIDTH + 60, INTERNAL_HEIGHT);
-        ctx.lineTo(-60, INTERNAL_HEIGHT);
-        ctx.closePath();
-        ctx.fill();
-
-        const roadAnim = (t * 50) % 25;
-        ctx.strokeStyle = '#FFD54F';
-        ctx.lineWidth = 2;
-        for (let dy = 132 + roadAnim; dy < INTERNAL_HEIGHT; dy += 22) {
-          ctx.beginPath();
-          ctx.moveTo(sunX, dy);
-          ctx.lineTo(sunX, dy + 8);
-          ctx.stroke();
-        }
+        this._renderEndingRoad25D(ctx, 130, t, {
+          grassLight: '#2C1B2E',
+          grassDark: '#1E1220',
+          roadLight: '#24222D',
+          roadDark: '#1A1822',
+          curbLight: '#FDE68A',
+          curbDark: '#D97706',
+          laneCol: '#FFD54F',
+          speed: 7.5,
+          showPoles: false
+        });
 
         const carY = 176 + Math.sin(t * 8) * 0.8;
         if (this.player && this.player.model) {

@@ -1154,11 +1154,6 @@
           if (pt.w > 0 && pt.h > 0) {
             const cx = (pt.x / pt.w) * INTERNAL_WIDTH;
             const cy = (pt.y / pt.h) * INTERNAL_HEIGHT;
-            // Se o toque no canvas for no topo central (região do botão de engrenagem / utilitário), abre configurações!
-            if (cy <= 32 && Math.abs(cx - INTERNAL_WIDTH / 2) <= 36) {
-              this.toggleSettings();
-              return;
-            }
             this.lastCanvasClick = {
               x: cx,
               y: cy

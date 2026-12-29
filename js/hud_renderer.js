@@ -341,14 +341,23 @@
         const rowY = towerY + 1 + i * rowH;
         const isPlayer = !!car.isPlayer;
 
-        // Destaque sutil na linha do jogador
-        if (isPlayer) {
+        const isElim = !!car.eliminated;
+        // Destaque sutil na linha do jogador (ou atenuado se eliminado)
+        if (isElim) {
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.45)';
+          ctx.fillRect(towerX + 0.5, rowY, towerW - 1, rowH);
+        } else if (isPlayer) {
           ctx.fillStyle = 'rgba(0, 229, 255, 0.22)';
           ctx.fillRect(towerX + 0.5, rowY, towerW - 1, rowH);
         }
 
         // Posição 1 com bloco vermelho sólido no número (estilo F1 broadcast)
-        if (pos === 1) {
+        if (isElim) {
+          ctx.fillStyle = '#EF4444';
+          ctx.font = fSizeOther;
+          ctx.textAlign = 'right';
+          ctx.fillText('✕', towerX + 7.4, rowY + rowH - textOffsetBottom);
+        } else if (pos === 1) {
           ctx.fillStyle = '#E10600';
           ctx.fillRect(towerX + 1, rowY + 0.4, 7.2, rowH - 0.8);
           ctx.fillStyle = '#FFFFFF';
@@ -364,7 +373,7 @@
         }
 
         // Faixa de cor da equipe / carro
-        const badgeColor = car.bodyColor || '#64748B';
+        const badgeColor = isElim ? '#475569' : (car.bodyColor || '#64748B');
         const badgeY = rowY + (rowH - badgeH) * 0.5;
         ctx.fillStyle = badgeColor;
         ctx.fillRect(towerX + 9.2, badgeY, 1.8, badgeH);
@@ -375,7 +384,7 @@
 
         ctx.font = fSizeCode;
         ctx.textAlign = 'left';
-        ctx.fillStyle = isPlayer ? '#00E5FF' : '#FFFFFF';
+        ctx.fillStyle = isElim ? '#64748B' : (isPlayer ? '#00E5FF' : '#FFFFFF');
         ctx.fillText(code, towerX + 12.2, rowY + rowH - textOffsetBottom);
       }
     }
@@ -931,6 +940,38 @@
           }
           ctx.closePath();
           ctx.fill();
+        }
+
+        // HUD do Modo Eliminação (Relógio da Guilhotina) no topo central
+        if (this.knockoutActive && !this.finishingRace && !lapBannerShowing) {
+          const activeList = ranked.filter(c => !c.eliminated);
+          const lastActive = activeList.length > 0 ? activeList[activeList.length - 1] : null;
+          const playerInDanger = !!(lastActive && lastActive.isPlayer);
+          const inGrace = (this.knockoutGraceTimer > 0);
+          const tVal = inGrace ? this.knockoutGraceTimer : Math.max(0, this.knockoutTimer || 0);
+          const urgent = !inGrace && (tVal <= 3.0 || playerInDanger);
+          const pulseKo = urgent ? ((Math.sin(performance.now() * 0.015) + 1) * 0.5) : 0;
+
+          const kw = 166;
+          const kh = 14;
+          const kx = Math.round((INTERNAL_WIDTH - kw) / 2);
+          const ky = topY + 18;
+          ctx.fillStyle = playerInDanger
+            ? `rgba(${130 + Math.round(pulseKo * 70)}, 14, 24, 0.92)`
+            : 'rgba(10, 16, 28, 0.88)';
+          ctx.fillRect(kx, ky, kw, kh);
+          ctx.strokeStyle = playerInDanger ? '#FCA5A5' : (urgent ? '#F59E0B' : '#FB7185');
+          ctx.lineWidth = urgent ? 1.3 : 0.9;
+          ctx.strokeRect(kx, ky, kw, kh);
+
+          ctx.textAlign = 'center';
+          ctx.font = 'bold 6.2px monospace';
+          ctx.fillStyle = playerInDanger ? '#FFFFFF' : (inGrace ? '#FDE68A' : '#FB7185');
+          const lastCode = lastActive ? (lastActive.isPlayer ? 'VOCÊ!' : (lastActive.driverCode || 'BOT')) : '---';
+          const msg = inGrace
+            ? `✂ 1º CORTE EM ${tVal.toFixed(1)}s • RESTAM ${activeList.length}`
+            : `✂ CORTE: ${tVal.toFixed(1)}s | ÚLTIMO: ${lastCode} (${activeList.length})`;
+          ctx.fillText(msg, INTERNAL_WIDTH / 2, ky + 9.5);
         }
 
         // Aviso de Bandeira Azul (Retardatário à frente)

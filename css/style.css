@@ -117,28 +117,34 @@
       white-space: nowrap;
     }
 
-    /* Barra Superior Centralizada: Pausa e Configurações */
+    /* Barra Superior: canto superior direito nos menus, centralizada durante a corrida */
     #top-utility-bar {
       position: absolute;
-      top: max(8px, env(safe-area-inset-top, 8px));
-      left: 50%;
-      transform: translateX(-50%);
-      right: auto;
+      top: max(6px, env(safe-area-inset-top, 6px));
+      right: max(8px, env(safe-area-inset-right, 8px));
+      left: auto;
+      transform: none;
       z-index: 1001;
-      pointer-events: auto;
+      pointer-events: none;
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
+    }
+    #top-utility-bar.in-race {
+      left: 50%;
+      right: auto;
+      transform: translateX(-50%);
     }
     .pause-btn, .gear-btn {
       position: relative;
-      width: 28px;
-      height: 28px;
-      background: rgba(10, 16, 28, 0.72);
-      border: 1.5px solid rgba(0, 229, 255, 0.55);
+      width: 24px;
+      height: 24px;
+      pointer-events: auto;
+      background: rgba(10, 16, 28, 0.78);
+      border: 1.4px solid rgba(0, 229, 255, 0.55);
       border-radius: 50%;
       color: #00E5FF;
-      font-size: 13px;
+      font-size: 12px;
       opacity: 0.84;
       display: flex;
       align-items: center;
@@ -151,8 +157,8 @@
       user-select: none;
       -webkit-user-select: none;
     }
-    /* Área de toque expandida (52x52px) para dedos humanos em telas mobile de alta densidade */
-    .pause-btn::before, .gear-btn::before {
+    /* Área de toque expandida apenas para o botão de pausa durante a corrida */
+    .pause-btn::before {
       content: '';
       position: absolute;
       top: -10px;

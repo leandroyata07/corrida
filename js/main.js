@@ -6,6 +6,20 @@
 window.addEventListener('load', () => {
   window.game = window.gameInstance = new LH44RacingGame();
 
+  try {
+    const endingParam = new URLSearchParams(window.location.search).get('ending');
+    if (endingParam) {
+      const r = Math.max(1, parseInt(endingParam, 10) || 1);
+      const g = window.game;
+      g.endingRank = r;
+      g.endingTimer = 0;
+      g.endingFireworks = [];
+      g.initConfetti();
+      if (!g.player) g.player = new Car(0, CAR_MODELS[0], true);
+      g.state = 'ENDING_SCENE';
+    }
+  } catch (_) {}
+
   // Início imediato da música tema ao carregar a página
   const cleanupListeners = () => {
     window.removeEventListener('pointerdown', startMusicImmediate);
