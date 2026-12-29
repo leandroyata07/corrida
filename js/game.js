@@ -4044,8 +4044,8 @@
         }
         if (p.speed < targetPartialSpeed) {
           p.speed = Math.min(p.speed + rate + suctionPull, targetPartialSpeed);
-        } else if (slope >= -0.005 || throttleInput <= 0.85) {
-          // Desaceleração cadenciada pós-slingshot, nitro e retorno ao plano (mantendo o embalo da descida no plano!)
+        } else if (slope >= 0 || throttleInput <= 0.85) {
+          // Desaceleração cadenciada pós-slingshot, nitro e retorno ao plano (nunca freia enquanto slope < 0!)
           const excessSpeed = p.speed - targetPartialSpeed;
           const isSlingshot = (p.slipstreamDecayTimer > 0);
           const carryScale = (p.downhillCarryTimer > 0 && Math.abs(slope) <= 0.02) ? 0.45 : 1.0;
@@ -4059,15 +4059,15 @@
         const brakeRate = (255 + model.braking * 175) * brakeInput * dt;
         p.speed = Math.max(p.speed - brakeRate, 0);
       } else {
-        const downhillDragScale = (slope < 0) ? Math.max(0.22, 1.0 + slope * 5.0) : 1.0;
+        const downhillDragScale = (slope < 0) ? Math.max(0.08, 0.35 + slope * 2.5) : 1.0;
         const drag = (42 + speedRatio * 30) * downhillDragScale * dt;
         p.speed = Math.max(p.speed - drag, 0);
       }
 
       // Gravidade fisica continua:
-      // - Descendo (slope < 0): ganho visível e contínuo de aceleração gravitacional que embala o carro ladeira abaixo!
+      // - Descendo (slope < 0): ganho visível e contínuo de aceleração gravitacional proporcional à rampa!
       if (p.speed > 10 && slope < 0) {
-        const gravityForce = -slope * 540 * dt;
+        const gravityForce = Math.max(slope < -0.003 ? 6 * dt : 0, -slope * 540 * dt);
         // Permite embalar na descida somando perfeitamente a gravidade com a velocidade de vácuo, slingshot e nitro
         const downhillTerminalSpeed = dynamicMaxSpeed + 40;
         p.speed = Math.min(downhillTerminalSpeed, p.speed + gravityForce);
@@ -4130,9 +4130,10 @@
         const steerPower = (2.15 * model.handling + 0.42) * lowSpeedAuthority * highSpeedAuthority;
         p.x += p.steerAngle * steerPower * dt;
 
-        // Leve perda de velocidade por atrito lateral em curvas fortes
+        // Leve perda de velocidade por atrito lateral em curvas fortes (atenuada em descidas)
         if (Math.abs(playerSeg.curve) > 1.4 && speedRatio > 0.68 && !isPowerBraking) {
-          const scrub = Math.abs(p.steerAngle) * (1.15 - model.grip * 0.65) * 22 * dt;
+          const scrubScale = (slope < -0.01) ? 0.55 : 1.0;
+          const scrub = Math.abs(p.steerAngle) * (1.15 - model.grip * 0.65) * 22 * scrubScale * dt;
           p.speed = Math.max(40, p.speed - scrub);
         }
       }
