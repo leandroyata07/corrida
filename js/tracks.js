@@ -163,6 +163,7 @@ class TrackBuilder {
     const sections = trackDef.sections;
     const hasCustomMap = !!(trackDef.mapPoints && trackDef.mapPoints.length > 16);
     const lengthScale = 1.5;
+    const hillScale = (trackDef && trackDef.id === 'teste') ? 1.0 : 3.2;
 
     // Seleciona deterministicamente +4 arquibancadas 3D além da fixa na contraface do Pit Lane (total 5 por pista)
     const extraGrandstands = [];
@@ -202,7 +203,7 @@ class TrackBuilder {
       const sec = sections[s];
       const segCount = Math.max(1, Math.round(sec.length * lengthScale));
       const maxCurve = sec.curve;
-      const maxHill  = sec.hill || 0;
+      const maxHill  = (sec.hill || 0) * hillScale;
 
       for (let i = 0; i < segCount; i++) {
         const idx = segments.length;
@@ -221,7 +222,7 @@ class TrackBuilder {
 
         const prevY = (idx === 0) ? 0 : segments[idx - 1].p2.world.y;
         let y2 = prevY;
-        const maxHillStep = sec.hillStep || 0;
+        const maxHillStep = (sec.hillStep || 0) * hillScale;
         if (maxHillStep !== 0) {
           const phase = (i / segCount) * Math.PI;
           const currentH = (1 - Math.cos(phase)) * 0.5 * maxHillStep;
@@ -496,7 +497,7 @@ class TrackBuilder {
         };
       }
 
-      const win = 12;
+      const win = 8;
       const tangents = new Array(N);
       for (let i = 0; i < N; i++) {
         const pPrev = resampledMapPoints[(i - win + N) % N];
@@ -510,7 +511,7 @@ class TrackBuilder {
         while (d < -Math.PI) d += Math.PI * 2;
         dAngles[i] = d;
       }
-      const smoothR = 10;
+      const smoothR = 7;
       const smoothLen = smoothR * 2 + 1;
       const curves = new Array(N);
       for (let i = 0; i < N; i++) {
@@ -519,18 +520,18 @@ class TrackBuilder {
           sum += dAngles[(i + k + N) % N];
         }
         const raw = ((sum / smoothLen) / K_HEADING) * lengthScale;
-        let cv = 2.4 * Math.tanh(raw / 6.0);
-        if (Math.abs(cv) < 0.38) cv = 0;
+        let cv = 4.0 * Math.tanh(raw / 3.8);
+        if (Math.abs(cv) < 0.45) cv = 0;
         curves[i] = cv;
       }
 
-      // Remove micro-oscilações curtas (< 12 segmentos) para retas limpas e curvas previsíveis
+      // Remove micro-oscilações e curvas curtas (< 36 segmentos) para retas limpas e curvas previsíveis
       let runIdx = 0;
       while (runIdx < N) {
         const sign = Math.sign(curves[runIdx]);
         let nextIdx = runIdx + 1;
         while (nextIdx < N && Math.sign(curves[nextIdx]) === sign) nextIdx++;
-        if (sign !== 0 && (nextIdx - runIdx) < 12) {
+        if (sign !== 0 && (nextIdx - runIdx) < 36) {
           for (let k = runIdx; k < nextIdx; k++) curves[k] = 0;
         }
         runIdx = nextIdx;

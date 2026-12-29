@@ -309,39 +309,65 @@
       const fasciaH1 = p1.w * 0.048, fasciaH2 = p2.w * 0.048;
       this.drawPoly(ctx, baseIn1, segBottomY - hRoof1 + fasciaH1, baseIn1, segBottomY - hRoof1, baseIn2, topY - hRoof2, baseIn2, topY - hRoof2 + fasciaH2, fasciaCol);
 
-      // Torcida diversa (homens e mulheres, variações de pele branca, parda e negra)
-      if (p1.w > 5.5 && !isStart && !isEnd) {
-        const shirtCols = ['#EF4444', '#FACC15', '#38BDF8', '#E2E8F0', '#22C55E', '#F97316', '#EC4899', '#A855F7'];
+      // Torcida densa estilo arcade remake (6 fileiras contínuas em perspectiva, do fundo para a frente, estática e leve)
+      if (p1.w > 4.0 && !isStart && !isEnd) {
+        const shirtCols = ['#EF4444', '#FACC15', '#3B82F6', '#F8FAFC', '#22C55E', '#F97316', '#EC4899', '#A855F7', '#06B6D4', '#84CC16'];
+        const shirtShade = ['#991B1B', '#A16207', '#1D4ED8', '#94A3B8', '#15803D', '#C2410C', '#9D174D', '#6B21A8', '#0E7490', '#4D7C0F'];
         const skinCols = ['#FDE2C4', '#FDBA74', '#C68642', '#9A5B25', '#6F4E37', '#4A2E1B'];
         const hairCols = ['#111827', '#291709', '#5C3317', '#92400E', '#D97706', '#7C2D12'];
-        const tiers = [
-          { off: 1.38, h: 0.21 },
-          { off: 1.69, h: 0.34 },
-          { off: 2.01, h: 0.48 }
+        const rows = [
+          { off: 1.37, h: 0.165 },
+          { off: 1.53, h: 0.235 },
+          { off: 1.69, h: 0.305 },
+          { off: 1.85, h: 0.375 },
+          { off: 2.01, h: 0.445 },
+          { off: 2.16, h: 0.515 }
         ];
-        const rBody = Math.max(0.65, p1.w * 0.018);
-        const rHead = Math.max(0.45, p1.w * 0.011);
-        for (let t = 0; t < tiers.length; t++) {
-          for (let sub = 0; sub < 2; sub++) {
-            const seed = (segment.index * 17 + t * 7 + sub * 11);
-            const cx = p1.x + p1.w * gs * (tiers[t].off + sub * 0.13);
-            const cy = segBottomY - p1.w * (tiers[t].h + sub * 0.025);
-            const shirt = shirtCols[seed % shirtCols.length];
+        const zSteps = p1.w > 12 ? 3 : 2;
+        const showDetail = p1.w > 10;
+
+        // Desenha da fileira mais alta/fundo (5) para a mais baixa/frente (0) para sobreposição natural
+        for (let t = rows.length - 1; t >= 0; t--) {
+          const row = rows[t];
+          for (let sub = zSteps - 1; sub >= 0; sub--) {
+            const tZ = (sub + 0.35) / zSteps;
+            const wZ = p1.w + (p2.w - p1.w) * tZ;
+            const xZ = p1.x + (p2.x - p1.x) * tZ;
+            const yZ = segBottomY + (topY - segBottomY) * tZ;
+
+            const seed = (segment.index * 23 + t * 13 + sub * 7);
+            const jitterOff = ((seed % 5) - 2) * 0.008;
+            const cx = xZ + wZ * gs * (row.off + jitterOff);
+            const cy = yZ - wZ * row.h;
+
+            const bodyW = Math.max(1.2, wZ * 0.072);
+            const bodyH = Math.max(1.2, wZ * 0.068);
+            const headW = Math.max(0.8, wZ * 0.036);
+            const headH = Math.max(0.8, wZ * 0.038);
+
+            const cIdx = seed % shirtCols.length;
+            const isBackRow = (t >= 4);
+            const shirt = isBackRow ? shirtShade[cIdx] : shirtCols[cIdx];
             const skin = skinCols[(seed * 3 + t) % skinCols.length];
             const hair = hairCols[(seed * 5 + sub) % hairCols.length];
-            const isWoman = ((seed + t) % 2 === 1);
-            // Torcida nítida via fillRect em todas as pistas (zero ctx.arc por espectador -> muito mais leve na CPU!)
+
+            // Tronco cheio preenchendo a fileira
             ctx.fillStyle = shirt;
-            ctx.fillRect(cx - rBody, cy - rBody * 1.15, rBody * 2, rBody * 1.15);
-            if (isWoman && p1.w > 13) {
-              ctx.fillStyle = hair;
-              ctx.fillRect(cx - rHead * 1.15, cy - rBody * 1.95, rHead * 2.3, rBody * 1.1);
+            ctx.fillRect(cx - bodyW * 0.5, cy - bodyH, bodyW, bodyH);
+            if (showDetail) {
+              ctx.fillStyle = shirtShade[cIdx];
+              ctx.fillRect(cx - bodyW * 0.5, cy - bodyH * 0.28, bodyW, bodyH * 0.28);
             }
+
+            // Cabeça proporcionada
             ctx.fillStyle = skin;
-            ctx.fillRect(cx - rHead, cy - rBody * 1.55 - rHead, rHead * 2, rHead * 2);
-            if (p1.w > 16) {
-              ctx.fillStyle = hair;
-              ctx.fillRect(cx - rHead, cy - rBody * 1.68 - rHead, rHead * 2, rHead * 0.9);
+            ctx.fillRect(cx - headW * 0.5, cy - bodyH - headH * 0.95, headW, headH * 0.95);
+
+            // Cabelo ou boné colorido
+            if (showDetail) {
+              const hasCap = ((seed % 6) === 0);
+              ctx.fillStyle = hasCap ? shirtCols[(cIdx + 4) % shirtCols.length] : hair;
+              ctx.fillRect(cx - headW * 0.54, cy - bodyH - headH * 1.12, headW * 1.08, headH * 0.42);
             }
           }
         }

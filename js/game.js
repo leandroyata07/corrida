@@ -1607,9 +1607,8 @@
     }
 
     getHorizonY(def) {
-      const trackDef = def || TRACK_DEFINITIONS[this.trackIndex];
       const isRaceView = (this.state === 'RACING' || this.state === 'COUNTDOWN' || this.state === 'PAUSED' || this.state === 'RESUME_COUNTDOWN');
-      if (isRaceView && trackDef && trackDef.id === 'teste') {
+      if (isRaceView) {
         return (INTERNAL_HEIGHT / 2) + (this.horizonPitchOffset || 0);
       }
       return INTERNAL_HEIGHT / 2;
@@ -3963,7 +3962,7 @@
       const torqueFactor = Math.max(0.32, 1.28 - airDragFactor);
 
       // Descida de ladeira (slope < 0): ganha aceleracao gravitacional e ultrapassa o limite de velocidade nominal!
-      const downhillBonus = Math.max(0, -slope * 300);
+      const downhillBonus = Math.max(0, -slope * 340);
       const dynamicMaxSpeed = effectiveMaxSpeed + downhillBonus;
 
       const isPowerBraking = isAccelerating && p.isBraking;
@@ -3979,31 +3978,39 @@
         const suctionPull = (32 + model.acceleration * 38) * slipInt * dt;
         // Velocidade alvo correspondente à pressão no gatilho R2 (permite dosar velocidade de cruzeiro)
         const targetPartialSpeed = p.isNitro ? dynamicMaxSpeed : dynamicMaxSpeed * (0.35 + 0.65 * throttleInput);
+        if (slope < -0.025 && p.speed > effectiveMaxSpeed) {
+          p.downhillCarryTimer = 2.6;
+        } else if (p.downhillCarryTimer > 0) {
+          p.downhillCarryTimer = Math.max(0, p.downhillCarryTimer - dt);
+        }
         if (p.speed < targetPartialSpeed) {
           p.speed = Math.min(p.speed + rate + suctionPull, targetPartialSpeed);
-        } else {
-          // Desaceleração cadenciada e gradual pós-slingshot, nitro e ladeiras
+        } else if (slope >= -0.005 || throttleInput <= 0.85) {
+          // Desaceleração cadenciada pós-slingshot, nitro e retorno ao plano (mantendo o embalo da descida no plano!)
           const excessSpeed = p.speed - targetPartialSpeed;
           const isSlingshot = (p.slipstreamDecayTimer > 0);
-          const excessDecay = isSlingshot
-            ? Math.min(7.5, Math.max(3.2, excessSpeed * 0.15)) * dt
-            : Math.min(9.0, Math.max(3.8, excessSpeed * 0.18)) * dt;
+          const carryScale = (p.downhillCarryTimer > 0 && Math.abs(slope) <= 0.02) ? 0.45 : 1.0;
+          const slopeDecayScale = (slope > 0.02) ? 0.45 : carryScale;
+          const excessDecay = (isSlingshot
+            ? Math.min(7.5, Math.max(3.2, excessSpeed * 0.15))
+            : Math.min(4.8, Math.max(1.6, excessSpeed * 0.09))) * slopeDecayScale * dt;
           p.speed = Math.max(targetPartialSpeed, p.speed - excessDecay);
         }
       } else if (p.isBraking) {
         const brakeRate = (255 + model.braking * 175) * brakeInput * dt;
         p.speed = Math.max(p.speed - brakeRate, 0);
       } else {
-        const drag = (42 + speedRatio * 30) * dt;
+        const downhillDragScale = (slope < 0) ? Math.max(0.22, 1.0 + slope * 5.0) : 1.0;
+        const drag = (42 + speedRatio * 30) * downhillDragScale * dt;
         p.speed = Math.max(p.speed - drag, 0);
       }
 
       // Gravidade fisica continua:
       // - Descendo (slope < 0): ganho visível e contínuo de aceleração gravitacional que embala o carro ladeira abaixo!
       if (p.speed > 10 && slope < 0) {
-        const gravityForce = -slope * 460 * dt;
+        const gravityForce = -slope * 540 * dt;
         // Permite embalar na descida somando perfeitamente a gravidade com a velocidade de vácuo, slingshot e nitro
-        const downhillTerminalSpeed = dynamicMaxSpeed + 35;
+        const downhillTerminalSpeed = dynamicMaxSpeed + 40;
         p.speed = Math.min(downhillTerminalSpeed, p.speed + gravityForce);
         // Trepidação de chassi proporcional ao excesso de velocidade na descida (reduzida pela metade)
         const pEffMax = this.getEffectiveMaxSpeed(p);
@@ -4012,8 +4019,8 @@
           this.shake = Math.max(this.shake, Math.min(1.4, overDiff * 0.04));
         }
       } else if (p.speed > 10 && slope > 0) {
-        // Subindo (slope > 0): o peso da subida segura o carro de forma suave (50% menor)
-        const gravityResistance = slope * 200 * dt;
+        // Subindo (slope > 0): o peso da subida segura o carro de forma progressiva sem matar o embalo
+        const gravityResistance = slope * 110 * dt;
         p.speed = Math.max(25, p.speed - gravityResistance);
       }
 
@@ -4204,13 +4211,12 @@
       const targetRoll = (-playerSeg.curve * 0.012) + (p.steerAngle * 0.016) * (p.speed / 200);
       this.cameraRoll += (targetRoll - this.cameraRoll) * 7.5 * dt;
 
-      // Horizonte dinâmico por inclinação da pista (protótipo na Pista Teste)
-      const activeDef = TRACK_DEFINITIONS[this.trackIndex];
-      if (activeDef && activeDef.id === 'teste' && !this.finishingRace) {
+      // Horizonte dinâmico por inclinação da pista em todas as pistas com ladeiras
+      if (!this.finishingRace) {
         const segBack = this.findSegment(this.wrapZ(p.z - 2 * SEGMENT_LENGTH));
         const segAhead = this.findSegment(this.wrapZ(p.z + 6 * SEGMENT_LENGTH));
         const slope = (segAhead.p2.world.y - segBack.p1.world.y) / (9 * SEGMENT_LENGTH);
-        const targetPitchOffset = Math.max(-32, Math.min(48, slope * 175));
+        const targetPitchOffset = Math.max(-40, Math.min(54, slope * 180));
         this.horizonPitchOffset += (targetPitchOffset - this.horizonPitchOffset) * Math.min(1, 5.0 * dt);
       } else {
         this.horizonPitchOffset = 0;
@@ -5410,8 +5416,58 @@
       const horizonY = this.getHorizonY(def);
 
       // Fundo base de terreno de acordo com o clima/horário ativo (verde em dia, branco em neve, etc.)
-      ctx.fillStyle = (this.segColDark && this.segColDark.grass) ? this.segColDark.grass : def.colors.grassDark;
-      ctx.fillRect(-20, horizonY, INTERNAL_WIDTH + 40, INTERNAL_HEIGHT - horizonY + 20);
+      const baseGrassDark = (this.segColDark && this.segColDark.grass) ? this.segColDark.grass : def.colors.grassDark;
+      const baseGrassLight = (this.segColLight && this.segColLight.grass) ? this.segColLight.grass : def.colors.grassLight;
+      const gKey = baseGrassDark + '|' + baseGrassLight;
+      if (!this._groundGradCache || this._groundGradKey !== gKey) {
+        const gGrad = ctx.createLinearGradient(0, 0, 0, 44);
+        gGrad.addColorStop(0, baseGrassLight);
+        gGrad.addColorStop(1, baseGrassDark);
+        this._groundGradCache = gGrad;
+        this._groundGradKey = gKey;
+      }
+      ctx.save();
+      ctx.translate(0, horizonY);
+      ctx.fillStyle = this._groundGradCache;
+      ctx.fillRect(-20, 0, INTERNAL_WIDTH + 40, INTERNAL_HEIGHT - horizonY + 20);
+      // Faixas finas em perspectiva continuando o relevo até a orla/horizonte
+      ctx.fillStyle = baseGrassLight;
+      ctx.globalAlpha = 0.34;
+      ctx.fillRect(-20, 4, INTERNAL_WIDTH + 40, 1.0);
+      ctx.fillRect(-20, 10, INTERNAL_WIDTH + 40, 1.2);
+      ctx.fillRect(-20, 18, INTERNAL_WIDTH + 40, 1.5);
+      ctx.fillRect(-20, 28, INTERNAL_WIDTH + 40, 1.8);
+      ctx.fillRect(-20, 40, INTERNAL_WIDTH + 40, 2.0);
+
+      // Micro-silhuetas delicadas de árvores/arbustos distantes no vale (em paralaxe lenta, adaptadas ao clima)
+      const gSpan = 160;
+      const gShift = (((this.skyScroll || 0) * 0.24) % gSpan + gSpan) % gSpan;
+      const shrubCol = (this.envCur && this.envCur.css && this.envCur.css.mountainFront)
+        ? this.envCur.css.mountainFront
+        : ((def && def.mountainColor) ? def.mountainColor : baseGrassDark);
+      const drawMicroShrub = (sx, sy, sc) => {
+        ctx.fillStyle = shrubCol;
+        ctx.globalAlpha = 0.46;
+        ctx.beginPath();
+        ctx.arc(sx, sy - 1.2 * sc, 1.5 * sc, 0, Math.PI * 2);
+        ctx.arc(sx - 1.4 * sc, sy - 0.5 * sc, 1.1 * sc, 0, Math.PI * 2);
+        ctx.arc(sx + 1.4 * sc, sy - 0.5 * sc, 1.1 * sc, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 0.22;
+        ctx.fillStyle = '#0B2412';
+        ctx.fillRect(sx - 1.8 * sc, sy + 0.2 * sc, 3.6 * sc, 0.8 * sc);
+      };
+      for (let tile = -1; tile <= 3; tile++) {
+        const bx = tile * gSpan - gShift;
+        if (bx + gSpan < -20 || bx > INTERNAL_WIDTH + 20) continue;
+        drawMicroShrub(bx + 18, 6.5, 0.85);
+        drawMicroShrub(bx + 42, 4.5, 0.70);
+        drawMicroShrub(bx + 76, 11.0, 1.00);
+        drawMicroShrub(bx + 83, 12.0, 0.78);
+        drawMicroShrub(bx + 118, 5.5, 0.75);
+        drawMicroShrub(bx + 144, 9.0, 0.90);
+      }
+      ctx.restore();
 
       this.renderRoad(ctx, def);
 
