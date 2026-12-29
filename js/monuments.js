@@ -3434,13 +3434,35 @@ const MonumentArt = {
           // Ponte Estaiada Cyber no centro
           this.drawCableBridge(ctx, bx, horizonY, 245, 68, isNight, isDusk);
 
-          // Viaduto suspenso iluminado cortando os prédios
-          ctx.strokeStyle = isNight ? '#FBBF24' : '#94A3B8';
-          ctx.lineWidth = 2.5;
-          ctx.beginPath();
-          ctx.moveTo(bx, horizonY - 14);
-          ctx.lineTo(bx + 640, horizonY - 14);
-          ctx.stroke();
+          // Viaduto elevado real com pilares, tabuleiro, guarda-corpo e faróis em movimento
+          const vY = horizonY - 14;
+          const pillarCol = isNight ? '#1E293B' : (isDusk ? '#475569' : '#64748B');
+          const deckCol = isNight ? '#0F172A' : (isDusk ? '#334155' : '#475569');
+          const railCol = isNight ? '#475569' : (isDusk ? '#94A3B8' : '#CBD5E1');
+          // Pilares de sustentação até o solo
+          ctx.fillStyle = pillarCol;
+          for (let px = 16; px < 640; px += 48) {
+            ctx.fillRect(bx + px, vY + 3, 4.5, 11);
+          }
+          // Tabuleiro + mureta superior do viaduto
+          ctx.fillStyle = deckCol;
+          ctx.fillRect(bx, vY, 640, 4);
+          ctx.fillStyle = railCol;
+          ctx.fillRect(bx, vY, 640, 0.9);
+          // Postes discretos e faróis de carros trafegando no viaduto (à noite/tarde)
+          if (isNight || isDusk) {
+            ctx.fillStyle = isNight ? 'rgba(253, 224, 71, 0.65)' : 'rgba(254, 215, 170, 0.45)';
+            for (let lx = 24; lx < 640; lx += 64) {
+              ctx.fillRect(bx + lx, vY - 3, 1.2, 3);
+              ctx.fillRect(bx + lx - 0.5, vY - 3.6, 2.2, 1.2);
+            }
+            for (let c = 0; c < 10; c++) {
+              const goRight = (c % 2 === 0);
+              const carX = bx + (((c * 67 + (goRight ? nowSec * 18 : -nowSec * 15)) % 640 + 640) % 640);
+              ctx.fillStyle = goRight ? '#FEF9C3' : '#EF4444';
+              ctx.fillRect(carX, vY + (goRight ? 1.2 : 2.1), 2.2, 1.1);
+            }
+          }
           break;
         }
 
