@@ -3835,8 +3835,7 @@ class LH44RacingGame {
       p.isBraking = false;
       p.isNitro = false;
 
-      const zSpeedMul = (TRACK_DEFINITIONS[this.trackIndex] && TRACK_DEFINITIONS[this.trackIndex].id === 'teste') ? 26 : 20;
-      const stepZ = p.speed * zSpeedMul * dt;
+      const stepZ = p.speed * 26 * dt;
       p.z = this.wrapZ(p.z + stepZ);
       p.totalDistance += stepZ;
 
@@ -4373,8 +4372,7 @@ class LH44RacingGame {
       this.audio.setSkid(isSkidding && !isHardBraking);
       this.audio.setSurfaceFx(onRumble, rainFactor, speedRatio);
 
-      const zSpeedMul = (TRACK_DEFINITIONS[this.trackIndex] && TRACK_DEFINITIONS[this.trackIndex].id === 'teste') ? 26 : 20;
-      const stepZ = p.speed * zSpeedMul * dt;
+      const stepZ = p.speed * 26 * dt;
       p.z = this.wrapZ(p.z + stepZ);
       p.totalDistance += stepZ;
 
@@ -4909,8 +4907,7 @@ class LH44RacingGame {
       const desiredBotSteer = Math.max(-1, Math.min(1, lateralVel * 1.15 + botSeg.curve * 0.16));
       bot.steerAngle += (desiredBotSteer - bot.steerAngle) * Math.min(1, 5.0 * dt);
 
-      const zSpeedMulBot = (TRACK_DEFINITIONS[this.trackIndex] && TRACK_DEFINITIONS[this.trackIndex].id === 'teste') ? 26 : 20;
-      const botStepZ = bot.speed * zSpeedMulBot * dt;
+      const botStepZ = bot.speed * 26 * dt;
       bot.z = this.wrapZ(bot.z + botStepZ);
       bot.totalDistance += botStepZ;
 

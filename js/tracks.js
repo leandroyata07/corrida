@@ -237,8 +237,7 @@ class TrackBuilder {
           y2 = prevY + (nextH - currentH);
         }
 
-        const stripeSegs = (trackDef && trackDef.id === 'teste') ? 2 : 3;
-        const isLight = Math.floor(idx / stripeSegs) % 2 === 0;
+        const isLight = Math.floor(idx / 2) % 2 === 0;
         const segColors = {
           road:   isLight ? trackDef.colors.roadLight   : trackDef.colors.roadDark,
           grass:  isLight ? trackDef.colors.grassLight  : trackDef.colors.grassDark,

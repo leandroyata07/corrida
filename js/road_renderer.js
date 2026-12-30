@@ -56,9 +56,7 @@
       const overspeedRatio = Math.max(0, (spd - normalMax) / 70);
       const spdFactor = Math.min(1.0, (spd / normalMax) * 0.70 + overspeedRatio * 0.30);
       // Sensação de velocidade: FOV dinâmico mais agressivo em alta velocidade mantendo o horizonte equilibrado
-      const isTestTrackFov = (typeof TRACK_DEFINITIONS !== 'undefined' && typeof this.trackIndex === 'number' && TRACK_DEFINITIONS[this.trackIndex] && TRACK_DEFINITIONS[this.trackIndex].id === 'teste');
-      const fovK = isTestTrackFov ? 0.30 : 0.24;
-      this.currentCameraDepth = CAMERA_DEPTH * (1.0 - spdFactor * fovK);
+      this.currentCameraDepth = CAMERA_DEPTH * (1.0 - spdFactor * 0.30);
       const camH = CAMERA_HEIGHT * (1.0 - spdFactor * 0.09);
 
       const roadW = (typeof this.getRoadWidth === 'function') ? this.getRoadWidth() : ROAD_WIDTH;
