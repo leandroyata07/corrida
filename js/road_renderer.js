@@ -55,9 +55,9 @@
       const normalMax = this.getEffectiveMaxSpeed(this.player);
       const overspeedRatio = Math.max(0, (spd - normalMax) / 70);
       const spdFactor = Math.min(1.0, (spd / normalMax) * 0.70 + overspeedRatio * 0.30);
-      // Sensação de velocidade: FOV dinâmico mais agressivo em alta velocidade mantendo o horizonte equilibrado
-      this.currentCameraDepth = CAMERA_DEPTH * (1.0 - spdFactor * 0.30);
-      const camH = CAMERA_HEIGHT * (1.0 - spdFactor * 0.09);
+      // Sensação de velocidade: FOV dinâmico equilibrado para manter proporção real entre carro, pista e rivais
+      this.currentCameraDepth = CAMERA_DEPTH * (1.0 - spdFactor * 0.14);
+      const camH = CAMERA_HEIGHT * (1.0 - spdFactor * 0.04);
 
       const roadW = (typeof this.getRoadWidth === 'function') ? this.getRoadWidth() : ROAD_WIDTH;
       const cameraX = this.finishingRace ? this.finishCameraX : (p.x * roadW * 0.65);
@@ -91,7 +91,7 @@
         this.smoothCurveScreenX += (rawCurveShift - this.smoothCurveScreenX) * 0.35;
         this.smoothRoadY += (pRoad.y - this.smoothRoadY) * 0.45;
 
-        // Avanço suave na aceleração mantendo um espaço agradável entre o para-choque e a margem inferior da tela
+        // Avanço suave na aceleração mantendo o carro alinhado com a projeção da pista
         const speedAdvance = Math.min(6, (spd / normalMax) * 4.5 + overspeedRatio * 2.5);
         this.playerRenderPos = {
           x: neutralX + this.smoothCurveScreenX + pRoad.w * p.x,
@@ -218,7 +218,7 @@
 
             if (cRoadY > segment.clipY + 12) continue;
 
-            const distScale = PLAYER_Z_OFFSET / Math.max(1, bot.renderRelCamZ);
+            const distScale = Math.min(1.55, PLAYER_Z_OFFSET / Math.max(1, bot.renderRelCamZ));
             const carW = PLAYER_CAR_W * distScale;
             const carH = PLAYER_CAR_H * distScale;
             const carX = cRoadX + cRoadW * bot.x;
